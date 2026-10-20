@@ -53,6 +53,7 @@ import '../models/saint_video.dart';
 import 'package:go_router/go_router.dart';
 import 'ministry_insights_screen.dart';
 import '../widgets/linked_markdown_body.dart';
+import '../widgets/quiet_feedback_link.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import '../widgets/share_button.dart';
 import '../widgets/reflection_composer.dart';
@@ -1540,6 +1541,9 @@ Future<void> _bootstrap() async {
                             ),
                           ),
 
+                          const QuietFeedbackLink(
+                            screenName: "Seeking God's Wisdom",
+                          ),
                           _buildInputBar(),
                         ],
                       ),

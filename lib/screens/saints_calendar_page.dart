@@ -11,6 +11,7 @@ import '../core/saints/saint_url_debug.dart';
 import '../models/saint_video.dart';
 import '../core/repositories/saints_repository.dart';
 import '../widgets/main_shell_nav.dart';
+import '../widgets/quiet_feedback_link.dart';
 import '../widgets/saint_player.dart';
 import '../widgets/saint_poster_image.dart';
 
@@ -39,7 +40,13 @@ class _SaintsCalendarPageState extends ConsumerState<SaintsCalendarPage> {
         title: const Text('Saints'),
         centerTitle: true,
       ),
-      bottomNavigationBar: const MainShellNav(selectedIndex: 1, alwaysShow: true),
+      bottomNavigationBar: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          QuietFeedbackLink(screenName: 'Saints'),
+          MainShellNav(selectedIndex: 1, alwaysShow: true),
+        ],
+      ),
       body: saintsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(

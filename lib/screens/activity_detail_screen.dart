@@ -190,6 +190,9 @@ class _ActivityDetailScreenState extends ConsumerState<ActivityDetailScreen> {
       }
 
       _applyActivityUpdate(updated);
+      ref.read(giftCompletionProgressProvider.notifier).update(
+        (current) => {...current, updated.id: updated},
+      );
 
       final streakLine = updated.currentStreak > 1
           ? ' · ${updated.currentStreak}-day streak!'

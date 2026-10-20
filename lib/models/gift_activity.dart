@@ -87,20 +87,25 @@ class GiftActivity {
 
   bool get isPersonal => !isGroupGift;
 
-  /// Group gifts follow the administrator's order. Other gifts stay newest-first.
+  /// Group Gifts with an admin order come first, in that order.
+  /// Every other Gift stays newest-first. One comparison must cover both,
+  /// or a personal Gift can scramble the admin order.
   static int compareDisplayOrder(GiftActivity a, GiftActivity b) {
-    final ao = a.sortOrder;
-    final bo = b.sortOrder;
-    if (a.isGroupGift &&
-        b.isGroupGift &&
-        ao != null &&
-        bo != null &&
-        ao != bo) {
-      return ao.compareTo(bo);
+    final aOrdered = a.isGroupGift && a.sortOrder != null;
+    final bOrdered = b.isGroupGift && b.sortOrder != null;
+    if (aOrdered && bOrdered) {
+      final byOrder = a.sortOrder!.compareTo(b.sortOrder!);
+      if (byOrder != 0) return byOrder;
+    } else if (aOrdered) {
+      return -1;
+    } else if (bOrdered) {
+      return 1;
     }
     final at = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
     final bt = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-    return bt.compareTo(at);
+    final byDate = bt.compareTo(at);
+    if (byDate != 0) return byDate;
+    return a.id.compareTo(b.id);
   }
 
   /// Members may complete and note a group Gift, but not change its definition.
@@ -184,7 +189,8 @@ class GiftActivity {
     final frequency = map['frequency']?.toString() ?? 'Daily';
     var status = GiftStatus.fromFirestore(map['status']?.toString());
 
-    if (map['status'] == null && legacyCompleted) {
+    final completedFlag = _asBool(legacyCompleted);
+    if (map['status'] == null && completedFlag) {
       status = GiftStatus.completed;
     }
 
@@ -196,11 +202,13 @@ class GiftActivity {
         _parseTimestamp(map['lastCompleted']) ?? completedAt;
 
     if (completionDates.isEmpty && completedAt != null) {
-      completionDates = [_dateKeyFromDateTime(completedAt)];
+      completionDates = [_dateKeyFromDateTime(completedAt.toLocal())];
     }
 
-    var totalCompletions = map['totalCompletions'] as int? ?? completionDates.length;
-    var currentStreak = map['currentStreak'] as int? ?? 0;
+    final totalCompletions = map['totalCompletions'] == null
+        ? completionDates.length
+        : _asInt(map['totalCompletions'], completionDates.length);
+    final currentStreak = _asInt(map['currentStreak']);
 
     return GiftActivity(
       id: map['id'] ?? '',
@@ -212,12 +220,12 @@ class GiftActivity {
       linkedPrayerId: map['linkedPrayerId']?.toString(),
       frequency: frequency,
       specificTime: map['specificTime'],
-      daysOfWeek: List<String>.from(map['daysOfWeek'] ?? []),
+      daysOfWeek: _stringList(map['daysOfWeek']),
       dueDate: _parseTimestamp(map['dueDate']),
-      isCompleted: legacyCompleted || status == GiftStatus.completed,
+      isCompleted: completedFlag || status == GiftStatus.completed,
       note: map['note'],
       completedAt: completedAt,
-      hasReminder: map['hasReminder'] ?? false,
+      hasReminder: _asBool(map['hasReminder']),
       userId: map['userId'],
       createdAt: _parseTimestamp(map['createdAt']),
       updatedAt: _parseTimestamp(map['updatedAt']),
@@ -239,23 +247,65 @@ class GiftActivity {
     );
   }
 
+  static int _asInt(dynamic value, [int fallback = 0]) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    return fallback;
+  }
+
+  static bool _asBool(dynamic value, [bool fallback = false]) {
+    if (value is bool) return value;
+    return fallback;
+  }
+
+  static List<String> _stringList(dynamic value) {
+    if (value is! List) return const [];
+    return value.map((item) => item.toString()).where((item) => item.isNotEmpty).toList();
+  }
+
   static List<String> _parseCompletionDates(dynamic value) {
     if (value == null) return [];
     if (value is! List) return [];
-    return value.map((e) => e.toString()).where((s) => s.isNotEmpty).toList();
+    final keys = <String>[];
+    for (final item in value) {
+      final key = _dateKeyFromDynamic(item);
+      if (key != null) keys.add(key);
+    }
+    return keys;
+  }
+
+  static String? _dateKeyFromDynamic(dynamic value) {
+    if (value is String) {
+      final trimmed = value.trim();
+      if (trimmed.length >= 10 &&
+          RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(trimmed)) {
+        return trimmed.substring(0, 10);
+      }
+      final parsed = DateTime.tryParse(trimmed);
+      if (parsed == null) return null;
+      return _dateKeyFromDateTime(parsed.toLocal());
+    }
+    final date = _parseTimestamp(value);
+    if (date == null) return null;
+    return _dateKeyFromDateTime(date.toLocal());
   }
 
   static String _dateKeyFromDateTime(DateTime date) {
-    final y = date.year.toString().padLeft(4, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    final d = date.day.toString().padLeft(2, '0');
+    final local = date.toLocal();
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
   }
 
   static DateTime? _parseTimestamp(dynamic value) {
     if (value == null) return null;
     if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
     if (value is String) return DateTime.tryParse(value);
+    if (value is num) {
+      return DateTime.fromMillisecondsSinceEpoch(value.round());
+    }
     return null;
   }
 

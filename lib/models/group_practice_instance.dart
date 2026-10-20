@@ -98,10 +98,10 @@ class GroupPracticeInstance {
           .map((e) => e.toString())
           .toList(),
       lastCompleted: _readTimestamp(map['lastCompleted']),
-      totalCompletions: map['totalCompletions'] as int? ?? 0,
-      currentStreak: map['currentStreak'] as int? ?? 0,
+      totalCompletions: _asInt(map['totalCompletions']),
+      currentStreak: _asInt(map['currentStreak']),
       syncedAt: _readTimestamp(map['syncedAt']),
-      active: map['active'] as bool? ?? true,
+      active: map['active'] is bool ? map['active'] as bool : true,
     );
   }
 
@@ -158,4 +158,10 @@ DateTime? _readTimestamp(dynamic value) {
   if (value is Timestamp) return value.toDate();
   if (value is DateTime) return value;
   return null;
+}
+
+int _asInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.round();
+  return 0;
 }

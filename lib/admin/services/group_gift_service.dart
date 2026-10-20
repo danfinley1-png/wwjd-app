@@ -235,8 +235,12 @@ class GroupGiftService {
       description: trimmedDescription,
     );
     final map = updated.toMap();
-    map.remove('createdAt');
-    map.remove('createdByUid');
+    final author = (map['createdByUid'] as String? ?? '').trim();
+    if (author.isEmpty) {
+      final uid = _uid;
+      if (uid == null) throw Exception('Sign in required.');
+      map['createdByUid'] = uid;
+    }
     final prayer = updated.linkedPrayerId?.trim() ?? '';
     if (prayer.isEmpty) {
       map['linkedPrayerId'] = FieldValue.delete();

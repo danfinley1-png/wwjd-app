@@ -6,6 +6,7 @@ import '../core/app_colors.dart';
 import '../core/providers/app_providers.dart';
 import '../core/providers/reflection_providers.dart';
 import '../models/reflection_thread.dart';
+import '../widgets/quiet_feedback_link.dart';
 import '../widgets/reflection_composer.dart';
 import 'reflection_detail_screen.dart';
 
@@ -23,6 +24,9 @@ class MyReflectionsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('My Reflections'),
         centerTitle: true,
+      ),
+      bottomNavigationBar: const QuietFeedbackLink(
+        screenName: 'My Reflections',
       ),
       floatingActionButton: user == null
           ? null

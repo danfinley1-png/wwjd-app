@@ -17,6 +17,7 @@ import '../../models/group_practice_instance.dart';
 import '../models/shareable_group.dart';
 import '../services/walk_together_service.dart';
 import '../services/walk_together_engagement_service.dart';
+import '../services/app_feedback_service.dart';
 import '../services/product_feedback_service.dart';
 import '../services/saints_service.dart';
 import '../repositories/saints_repository.dart';
@@ -40,6 +41,11 @@ final giftServiceProvider = Provider<GiftService>((ref) => GiftService());
 
 final giftReminderServiceProvider =
     Provider<GiftReminderService>((ref) => GiftReminderService.instance);
+
+/// Completions from this session. Sharing My Gifts applies these before the
+/// saved list catches up, so Due today and Completed today change at once.
+final giftCompletionProgressProvider =
+    StateProvider<Map<String, GiftActivity>>((ref) => const {});
 
 final userGiftsStreamProvider = StreamProvider<List<GiftActivity>>((ref) {
   final auth = ref.watch(authStateProvider);
@@ -95,6 +101,9 @@ final userProfileServiceProvider =
 
 final productFeedbackServiceProvider =
     Provider<ProductFeedbackService>((ref) => ProductFeedbackService());
+
+final appFeedbackServiceProvider =
+    Provider<AppFeedbackService>((ref) => AppFeedbackService());
 
 final saintsServiceProvider =
     Provider<SaintsService>((ref) => SaintsService());

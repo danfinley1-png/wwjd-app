@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firestore_resilience.dart';
 import '../../core/providers/app_providers.dart';
+import '../../models/app_feedback.dart';
 import '../../models/product_feedback.dart';
 import '../../models/saint_video.dart';
 import '../../core/services/service_hour_entry_service.dart';
@@ -14,7 +15,9 @@ import '../models/organization.dart';
 import '../models/organization_invite.dart';
 import '../models/organization_membership.dart';
 import '../services/admin_access_service.dart';
+import '../models/group_scorecard.dart';
 import '../services/group_gift_service.dart';
+import '../services/group_scorecard_service.dart';
 import '../models/group_gift.dart';
 import '../services/group_invite_service.dart';
 import '../services/group_schedule_service.dart';
@@ -54,6 +57,28 @@ final userDirectoryServiceProvider = Provider<UserDirectoryService>((ref) {
 final questionThemeReportServiceProvider =
     Provider<QuestionThemeReportService>((ref) {
   return QuestionThemeReportService();
+});
+
+final appFeedbackListProvider = StreamProvider<List<AppFeedback>>((ref) {
+  if (ref.watch(isSuperAdminProvider).valueOrNull != true) {
+    return Stream.value(const <AppFeedback>[]);
+  }
+  return ref.watch(appFeedbackServiceProvider).watchAll();
+});
+
+final appFeedbackNamesProvider = FutureProvider<Map<String, String>>((ref) async {
+  if (ref.watch(isSuperAdminProvider).valueOrNull != true) return const {};
+  try {
+    final directory = await ref.watch(userDirectoryServiceProvider).fetchDirectory();
+    final names = <String, String>{};
+    for (final user in directory.users) {
+      final name = user.displayName.trim();
+      if (user.uid.isNotEmpty && name.isNotEmpty) names[user.uid] = name;
+    }
+    return names;
+  } catch (_) {
+    return const {};
+  }
 });
 
 final productFeedbackListProvider =
@@ -363,6 +388,24 @@ final organizationGroupGiftsProvider =
   return ref.watch(groupGiftServiceProvider).watchGifts(
         orgId: orgId,
         groupId: groupId,
+      );
+});
+
+final groupScorecardServiceProvider = Provider<GroupScorecardService>((ref) {
+  return GroupScorecardService();
+});
+
+/// Overall admin only. Login, screen time, and completed Gifts for one group.
+final groupScorecardProvider =
+    FutureProvider.family<GroupScorecard, OrgGroupKey>((ref, key) async {
+  if (ref.watch(isSuperAdminProvider).valueOrNull != true) {
+    throw StateError('Only the overall admin can open this scorecard.');
+  }
+  final (orgId, groupId) = key;
+  return ref.read(groupScorecardServiceProvider).load(
+        orgId: orgId,
+        groupId: groupId,
+        groupName: '',
       );
 });
 

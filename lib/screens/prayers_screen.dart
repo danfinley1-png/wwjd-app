@@ -4,6 +4,7 @@ import '../core/app_colors.dart';
 import '../core/analytics/usage_analytics_service.dart';
 import '../core/analytics/usage_section.dart';
 import '../core/catholic_prayers/catholic_prayer_catalog.dart';
+import '../widgets/quiet_feedback_link.dart';
 import 'prayer_detail_screen.dart';
 
 /// Searchable library of standard Catholic prayers.
@@ -51,6 +52,7 @@ class _PrayersScreenState extends State<PrayersScreen> {
         title: const Text('Prayers'),
         centerTitle: true,
       ),
+      bottomNavigationBar: const QuietFeedbackLink(screenName: 'Prayers'),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

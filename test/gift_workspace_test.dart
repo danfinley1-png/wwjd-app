@@ -147,6 +147,62 @@ void main() {
       expect(items.map((g) => g.id), ['daily']);
     });
 
+    test('recording a completion lowers Due today and raises Completed today', () {
+      final open = _gift(id: 'open');
+      final recorded = GiftTracking.applyCompletion(open, completedAt: monday);
+      final shown = GiftWorkspace.applyGiftProgress(
+        [open],
+        {'open': recorded},
+      );
+      expect(
+        GiftWorkspace.dueTodayCount(
+          gifts: [open],
+          practices: const [],
+          now: monday,
+        ),
+        1,
+      );
+      expect(
+        GiftWorkspace.dueTodayCount(
+          gifts: shown,
+          practices: const [],
+          now: monday,
+        ),
+        0,
+      );
+      expect(
+        GiftWorkspace.completedTodayRows(
+          gifts: shown,
+          practices: const [],
+          hours: const [],
+          now: monday,
+        ).length,
+        1,
+      );
+      expect(
+        GiftWorkspace.scheduleGifts(shown, monday, GiftScheduleFilter.dueToday),
+        isEmpty,
+      );
+    });
+
+    test('one completion does not mark the gifts below it done', () {
+      final first = _gift(id: 'first', title: 'First');
+      final below = _gift(id: 'below', title: 'Below');
+      final recorded = GiftTracking.applyCompletion(first, completedAt: monday);
+      final shown = GiftWorkspace.applyGiftProgress(
+        [first, below],
+        {'first': recorded},
+      );
+      final stillDue = GiftWorkspace.scheduleGifts(
+        shown,
+        monday,
+        GiftScheduleFilter.dueToday,
+      );
+      expect(stillDue.map((g) => g.id), ['below']);
+      expect(GiftTracking.dueStatusLabel(stillDue.single, monday), 'Due today');
+      expect(stillDue.single.completionDates, isEmpty);
+    });
+
     test('completed daily gift leaves Schedule and Due today', () {
       final due = _gift(id: 'open');
       final done = _gift(

@@ -116,49 +116,56 @@ class GiftsWorkTile extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.only(bottom: dense ? 4 : 8),
-      child: ListTile(
-        dense: dense,
-        visualDensity: dense ? VisualDensity.compact : VisualDensity.standard,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-        leading: gift.isGroupGift
-            ? GroupBrandMark(
-                groupName: gift.brandLabel,
-                logoUrl: brandLogoUrl ?? gift.groupLogoUrl,
-                orgId: gift.organizationId,
-                size: dense ? 32 : 40,
-              )
-            : ProfileAvatar(
-                photoUrl: userPhotoUrl,
-                radius: dense ? 16 : 20,
-                cacheBustMs: photoCacheBustMs,
-                loadFromStorageWhenEmpty: true,
-              ),
-        title: Text(
-          gift.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: meta.isEmpty
-            ? null
-            : Text(
-                meta,
+      child: Row(
+        children: [
+          Expanded(
+            child: ListTile(
+              dense: dense,
+              visualDensity:
+                  dense ? VisualDensity.compact : VisualDensity.standard,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              leading: gift.isGroupGift
+                  ? GroupBrandMark(
+                      groupName: gift.brandLabel,
+                      logoUrl: brandLogoUrl ?? gift.groupLogoUrl,
+                      orgId: gift.organizationId,
+                      size: dense ? 32 : 40,
+                    )
+                  : ProfileAvatar(
+                      photoUrl: userPhotoUrl,
+                      radius: dense ? 16 : 20,
+                      cacheBustMs: photoCacheBustMs,
+                      loadFromStorageWhenEmpty: true,
+                    ),
+              title: Text(
+                gift.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: GiftTracking.completeActionLabel(gift),
-              onPressed: onComplete,
-              icon: const Icon(Icons.check_circle_outline),
-              style: mobileIconButtonStyle(context),
+              subtitle: meta.isEmpty
+                  ? null
+                  : Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              onTap: onOpen,
             ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-        onTap: onOpen,
+          ),
+          IconButton(
+            tooltip: GiftTracking.completeActionLabel(gift),
+            onPressed: onComplete,
+            icon: const Icon(Icons.check_circle_outline),
+            style: mobileIconButtonStyle(context),
+          ),
+          IconButton(
+            tooltip: 'Open',
+            onPressed: onOpen,
+            icon: const Icon(Icons.chevron_right),
+            style: mobileIconButtonStyle(context),
+          ),
+        ],
       ),
     );
   }

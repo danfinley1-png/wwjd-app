@@ -609,6 +609,21 @@ class AuthService {
 
       await docRef.set(updates, SetOptions(merge: true));
     }
+
+    try {
+      final now = FieldValue.serverTimestamp();
+      await docRef.collection('usageSummary').doc('current').set(
+        {
+          'hasLoggedIn': true,
+          'lastLogin': now,
+          'lastActive': now,
+          'updatedAt': now,
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      print('usageSummary login stamp: $e');
+    }
   }
 
   /// OAuth display name only — never email or email local-part.

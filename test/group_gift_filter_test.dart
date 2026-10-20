@@ -84,6 +84,26 @@ void main() {
       expect(restored.groupLogoUrl, 'https://example.com/lv.png');
       expect(restored.definitionLocked, isTrue);
     });
+
+    test('fromMap accepts website numbers stored as decimals', () {
+      final restored = GiftActivity.fromMap({
+        'id': 'g1',
+        'title': 'Morning offering',
+        'description': 'With the group',
+        'frequency': 'Daily',
+        'totalCompletions': 2.0,
+        'currentStreak': 1.0,
+        'sortOrder': 3.0,
+        'daysOfWeek': ['Monday'],
+        'isCompleted': false,
+        'hasReminder': false,
+      });
+
+      expect(restored.totalCompletions, 2);
+      expect(restored.currentStreak, 1);
+      expect(restored.sortOrder, 3);
+      expect(restored.daysOfWeek, ['Monday']);
+    });
   });
 
   group('GiftListFilter', () {

@@ -13,6 +13,7 @@ import '../widgets/admin_rules_debug.dart';
 import '../../widgets/group_brand_mark.dart';
 import 'create_group_gift_screen.dart';
 import 'group_gifts_screen.dart';
+import 'group_scorecard_screen.dart';
 
 /// Lists members and invitations for a specific ministry group.
 class GroupMembersScreen extends ConsumerWidget {
@@ -105,6 +106,22 @@ class GroupMembersScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          if (isSuperAdmin)
+            IconButton(
+              tooltip: 'Scorecard',
+              icon: const Icon(Icons.insights_outlined),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => GroupScorecardScreen(
+                      orgId: orgId,
+                      group: group,
+                    ),
+                  ),
+                );
+              },
+            ),
           if (canManageGifts)
             IconButton(
               tooltip: 'Group Gifts',

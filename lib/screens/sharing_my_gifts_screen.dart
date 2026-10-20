@@ -15,6 +15,7 @@ import '../create_activity_dialog.dart';
 import '../models/gift_activity.dart';
 import '../models/group_practice_instance.dart';
 import '../widgets/gifts_workspace_tiles.dart';
+import '../widgets/quiet_feedback_link.dart';
 import '../widgets/member_service_projects_section.dart';
 import 'activity_detail_screen.dart';
 import 'gift_done_detail_screen.dart';
@@ -77,6 +78,12 @@ class _SharingMyGiftsScreenState extends ConsumerState<SharingMyGiftsScreen>
     try {
       final updated = await giftService.completeGiftForToday(activity);
       if (!mounted) return;
+
+      if (updated != null) {
+        ref.read(giftCompletionProgressProvider.notifier).update(
+          (current) => {...current, updated.id: updated},
+        );
+      }
 
       if (updated == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -220,6 +227,9 @@ class _SharingMyGiftsScreenState extends ConsumerState<SharingMyGiftsScreen>
         title: const Text('Sharing My Gifts'),
         centerTitle: true,
       ),
+      bottomNavigationBar: const QuietFeedbackLink(
+        screenName: 'Sharing My Gifts',
+      ),
       body: giftsAsync.when(
         loading: () => practicesAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -249,9 +259,16 @@ class _SharingMyGiftsScreenState extends ConsumerState<SharingMyGiftsScreen>
         data: (activities) {
           return practicesAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) => Center(
-              child: Text('Error loading group practices: $err'),
-            ),
+            error: (err, _) {
+              debugPrint('Sharing My Gifts practices: $err');
+              return _buildBody(
+                context,
+                activities: _filter.applyToGifts(activities),
+                groupPractices: const [],
+                fabClearance: fabClearance,
+                compact: compact,
+              );
+            },
             data: (groupPractices) {
               final filter = _filter;
               return _buildBody(
@@ -339,32 +356,37 @@ class _SharingMyGiftsScreenState extends ConsumerState<SharingMyGiftsScreen>
       });
     }
 
+    final now = DateTime.now();
+    final progress = ref.watch(giftCompletionProgressProvider);
+    final shownGifts = GiftWorkspace.applyGiftProgress(activities, progress);
     final scheduleGifts = GiftWorkspace.scheduleGifts(
-      activities,
-      DateTime.now(),
+      shownGifts,
+      now,
       _scheduleFilter,
     );
     final schedulePractices = GiftWorkspace.schedulePractices(
       groupPractices,
-      DateTime.now(),
+      now,
       _scheduleFilter,
     );
-    final activeGifts = GiftWorkspace.activeChallenges(activities);
+    final activeGifts = GiftWorkspace.activeChallenges(shownGifts, now);
     final completedToday = GiftWorkspace.completedTodayRows(
-      gifts: activities,
+      gifts: shownGifts,
       practices: groupPractices,
       hours: scopedHours,
-      now: DateTime.now(),
+      now: now,
     );
     final dueTodayCount = GiftWorkspace.dueTodayCount(
-      gifts: activities,
+      gifts: shownGifts,
       practices: groupPractices,
+      now: now,
     );
     final doneRows = GiftWorkspace.doneRows(
-      gifts: activities,
+      gifts: shownGifts,
       practices: groupPractices,
       hours: scopedHours,
       range: _doneRange,
+      now: now,
     );
 
     final filterBar = _GiftsFilterBar(
@@ -544,6 +566,7 @@ class _ScheduleTab extends StatelessWidget {
             ),
           for (final gift in gifts)
             GiftsWorkTile(
+              key: ValueKey(gift.id),
               gift: gift,
               brandLogoUrl: Organization.resolveLogoUrl(
                 organizationLogoUrl: gift.organizationId == null
@@ -662,6 +685,7 @@ class _ActiveTab extends StatelessWidget {
       children: [
         for (final gift in gifts)
           GiftsWorkTile(
+            key: ValueKey(gift.id),
             gift: gift,
             brandLogoUrl: Organization.resolveLogoUrl(
               organizationLogoUrl: gift.organizationId == null

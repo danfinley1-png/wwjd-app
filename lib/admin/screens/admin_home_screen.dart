@@ -14,6 +14,7 @@ import 'org_gifts_screen.dart';
 import 'platform_groups_screen.dart';
 import 'platform_users_screen.dart';
 import 'admin_saints_screen.dart';
+import 'app_feedback_list_screen.dart';
 import 'product_feedback_screen.dart';
 import 'question_theme_report_screen.dart';
 import 'usage_report_screen.dart';
@@ -178,7 +179,26 @@ class AdminHomeScreen extends ConsumerWidget {
               leading: Icon(Icons.feedback_outlined, color: Colors.indigo.shade800),
               title: const Text('Feedback'),
               subtitle: const Text(
-                'Product issues from My Profile — not spiritual journaling.',
+                'Notes from the app. Screen name only — no questions or replies.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AppFeedbackListScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.rate_review_outlined, color: Colors.indigo.shade800),
+              title: const Text('Earlier product notes'),
+              subtitle: const Text(
+                'The previous My Profile form. Not spiritual journaling.',
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {

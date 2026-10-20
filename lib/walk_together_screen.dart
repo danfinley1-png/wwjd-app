@@ -14,6 +14,7 @@ import '../models/walk_together_journey.dart';
 import '../widgets/add_shared_gift_button.dart';
 import '../widgets/linked_markdown_body.dart';
 import '../widgets/reflection_composer.dart';
+import '../widgets/quiet_feedback_link.dart';
 import '../widgets/walk_together_filter_bar.dart';
 import '../widgets/auth_layout.dart';
 
@@ -309,6 +310,7 @@ class WalkTogetherScreen extends ConsumerWidget {
         title: const Center(child: Text('Walk Together')),
         centerTitle: true,
       ),
+      bottomNavigationBar: const QuietFeedbackLink(screenName: 'Walk Together'),
       body: Column(
         children: [
           const Padding(

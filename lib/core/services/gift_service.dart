@@ -1,6 +1,9 @@
 // lib/core/services/gift_service.dart
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../models/gift_activity.dart';
 import '../../models/gift_status.dart';
@@ -36,11 +39,144 @@ class GiftService {
     return firestoreSnapshotsRetrying(
       auth: _auth,
       snapshots: () => query.snapshots(),
-    ).map((snap) {
-      final gifts = snap.docs.map(_fromDoc).toList();
-      gifts.sort(GiftActivity.compareDisplayOrder);
-      return gifts;
+    ).asyncExpand((snap) {
+      final gifts = <GiftActivity>[];
+      for (final doc in snap.docs) {
+        try {
+          gifts.add(_fromDoc(doc));
+        } catch (e, st) {
+          debugPrint('GiftService: skipped gift ${doc.id}: $e\n$st');
+        }
+      }
+      return _withLiveGroupDefinitions(gifts);
     });
+  }
+
+  /// Sharing My Gifts reads the member's copy. Title, description, and order
+  /// follow the group Gift the admin edits, as soon as that definition changes.
+  Stream<List<GiftActivity>> _withLiveGroupDefinitions(
+    List<GiftActivity> gifts,
+  ) {
+    final groups = <String, ({String orgId, String groupId})>{};
+    for (final gift in gifts) {
+      if (!gift.isGroupGift) continue;
+      final orgId = gift.organizationId?.trim() ?? '';
+      final groupId = gift.groupId?.trim() ?? '';
+      if (orgId.isEmpty || groupId.isEmpty) continue;
+      groups['$orgId/$groupId'] = (orgId: orgId, groupId: groupId);
+    }
+    if (groups.isEmpty) {
+      final sorted = [...gifts]..sort(GiftActivity.compareDisplayOrder);
+      return Stream.value(sorted);
+    }
+
+    final streams = groups.values.map(_watchGroupGiftDocs).toList();
+    return _combineLatest(streams).map((snapshots) {
+      final definitions = <String, Map<String, dynamic>>{};
+      for (final snap in snapshots) {
+        for (final doc in snap) {
+          definitions[doc.id] = doc.data();
+        }
+      }
+      final merged = [
+        for (final gift in gifts) _overlayGroupDefinition(gift, definitions),
+      ]..sort(GiftActivity.compareDisplayOrder);
+      return merged;
+    });
+  }
+
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _watchGroupGiftDocs(
+    ({String orgId, String groupId}) group,
+  ) {
+    final query = _firestore
+        .collection('organizations')
+        .doc(group.orgId)
+        .collection('groups')
+        .doc(group.groupId)
+        .collection('gifts');
+    return query.snapshots().map((snap) => snap.docs).transform(
+      StreamTransformer.fromHandlers(
+        handleError: (error, stackTrace, sink) {
+          sink.add(const <QueryDocumentSnapshot<Map<String, dynamic>>>[]);
+        },
+      ),
+    );
+  }
+
+  GiftActivity _overlayGroupDefinition(
+    GiftActivity gift,
+    Map<String, Map<String, dynamic>> definitions,
+  ) {
+    if (!gift.isGroupGift) return gift;
+    final definitionId = gift.groupGiftId?.trim().isNotEmpty == true
+        ? gift.groupGiftId!.trim()
+        : gift.id;
+    final data = definitions[definitionId];
+    if (data == null) return gift;
+
+    final title = data['title']?.toString().trim();
+    final description = data['description']?.toString().trim();
+    final frequency = data['frequency']?.toString().trim();
+    final prayer = data['linkedPrayerId']?.toString().trim();
+    final time = data['specificTime']?.toString().trim();
+    final days = data['daysOfWeek'];
+    final sortOrder = (data['sortOrder'] as num?)?.toInt();
+    final active = data['active'] as bool?;
+    GiftStatus? status;
+    if (active == false && gift.status != GiftStatus.completed) {
+      status = GiftStatus.paused;
+    } else if (active == true && gift.status == GiftStatus.paused) {
+      status = GiftStatus.active;
+    }
+
+    return gift.copyWith(
+      title: title != null && title.isNotEmpty ? title : null,
+      description:
+          description != null && description.isNotEmpty ? description : null,
+      frequency: frequency != null && frequency.isNotEmpty ? frequency : null,
+      linkedPrayerId: prayer != null && prayer.isNotEmpty ? prayer : null,
+      specificTime: time != null && time.isNotEmpty ? time : null,
+      daysOfWeek: days is List
+          ? days.map((day) => day.toString()).toList()
+          : null,
+      sortOrder: sortOrder,
+      status: status,
+      groupName: data['groupName']?.toString(),
+      organizationName: data['organizationName']?.toString(),
+      groupLogoUrl: data['logoUrl']?.toString(),
+    );
+  }
+
+  Stream<List<T>> _combineLatest<T>(List<Stream<T>> streams) {
+    if (streams.isEmpty) return Stream.value(<T>[]);
+    late StreamController<List<T>> controller;
+    final subscriptions = <StreamSubscription<T>>[];
+    final latest = List<T?>.filled(streams.length, null);
+    final seen = List<bool>.filled(streams.length, false);
+
+    controller = StreamController<List<T>>(
+      onListen: () {
+        for (var i = 0; i < streams.length; i++) {
+          final index = i;
+          subscriptions.add(streams[index].listen(
+            (value) {
+              latest[index] = value;
+              seen[index] = true;
+              if (seen.every((ready) => ready) && !controller.isClosed) {
+                controller.add([for (final item in latest) item as T]);
+              }
+            },
+            onError: controller.addError,
+          ));
+        }
+      },
+      onCancel: () async {
+        for (final subscription in subscriptions) {
+          await subscription.cancel();
+        }
+      },
+    );
+    return controller.stream;
   }
 
   /// One-time load

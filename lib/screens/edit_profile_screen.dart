@@ -9,9 +9,9 @@ import '../widgets/edit_profile_dialog.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/profile_photo_editor.dart';
 import '../widgets/read_aloud_voice_setting.dart';
+import '../widgets/feedback_dialog.dart';
 import '../widgets/profile_messages_section.dart';
 import 'change_password_screen.dart';
-import 'send_feedback_screen.dart';
 
 /// Full-screen profile editor reachable from the app menu.
 class EditProfileScreen extends ConsumerWidget {
@@ -150,18 +150,15 @@ class EditProfileScreen extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.feedback_outlined),
-              title: const Text('Send feedback'),
+              title: const Text('Feedback'),
               subtitle: const Text(
-                'Tell the WWJD-DI team about the app — not a spiritual journal.',
+                'A bug, something confusing, an idea, or a content concern.',
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => const SendFeedbackScreen(),
-                  ),
-                );
-              },
+              onTap: () => FeedbackDialog.show(
+                context,
+                screenName: 'My Profile',
+              ),
             ),
           ),
           const SizedBox(height: 28),

@@ -28,13 +28,22 @@ service cloud.firestore {
         && request.auth.token.email.lower() == 'dan.finley@verizon.net';
     }
 
+    function platformAdminRole() {
+      return get(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.get('role', 'superAdmin');
+    }
+
+    // Token claim, foundation email, or platformAdmins/{uid}.
+    // A missing role is treated as superAdmin, matching the admin client.
     function isVerifiedPlatformAdmin() {
       return isAdmin()
         || isFoundationAdmin()
         || (
           signedIn()
           && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid))
-          && get(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.get('role', '') == 'superAdmin'
+          && (
+            platformAdminRole() == 'superAdmin'
+            || platformAdminRole() == ''
+          )
         );
     }
 
@@ -79,21 +88,21 @@ service cloud.firestore {
       let d = request.resource.data;
       return d.organizationId == orgId
         && d.groupId == groupId
-        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
-        && d.description is string && d.description.size() > 0 && d.description.size() <= 4000
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 500
+        && d.description is string && d.description.size() > 0 && d.description.size() <= 50000
         && d.frequency in ['Daily', 'Weekly', 'Monthly', 'One-time']
         && d.active is bool
-        && d.createdByUid is string && d.createdByUid.size() > 0 && d.createdByUid.size() <= 128
-        && d.createdAt is timestamp
+        && (!('createdByUid' in d) || (d.createdByUid is string && d.createdByUid.size() > 0 && d.createdByUid.size() <= 128))
+        && (!('createdAt' in d) || d.createdAt is timestamp)
         && (!('linkedPrayerId' in d) || (d.linkedPrayerId is string && d.linkedPrayerId.size() <= 128))
         && (!('specificTime' in d) || (d.specificTime is string && d.specificTime.size() <= 16))
-        && (!('logoUrl' in d) || (d.logoUrl is string && d.logoUrl.size() <= 2000))
-        && (!('groupName' in d) || (d.groupName is string && d.groupName.size() <= 200))
-        && (!('organizationName' in d) || (d.organizationName is string && d.organizationName.size() <= 300))
-        && (!('daysOfWeek' in d) || d.daysOfWeek is list)
+        && (!('logoUrl' in d) || (d.logoUrl is string && d.logoUrl.size() <= 8000))
+        && (!('groupName' in d) || (d.groupName is string && d.groupName.size() <= 300))
+        && (!('organizationName' in d) || (d.organizationName is string && d.organizationName.size() <= 500))
+        && (!('daysOfWeek' in d) || (d.daysOfWeek is list && d.daysOfWeek.size() <= 14))
         && (!('sharedFromGiftId' in d) || (d.sharedFromGiftId is string && d.sharedFromGiftId.size() <= 128))
         && (!('sharedFromGroupId' in d) || (d.sharedFromGroupId is string && d.sharedFromGroupId.size() <= 128))
-        && (!('sortOrder' in d) || (d.sortOrder is int && d.sortOrder >= 0 && d.sortOrder <= 500))
+        && isValidGiftSortOrder(d)
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
@@ -103,12 +112,136 @@ service cloud.firestore {
         && d.organizationId is string && d.organizationId.size() > 0 && d.organizationId.size() <= 128
         && d.groupId is string && d.groupId.size() > 0 && d.groupId.size() <= 128
         && d.userId is string && d.userId.size() > 0 && d.userId.size() <= 128
-        && d.title is string && d.title.size() > 0 && d.title.size() <= 200;
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 500;
+    }
+
+    // Web writes whole numbers as floats. Accept either so an edit is not denied.
+    function isUsageNumber(value) {
+      return (value is int || value is float) && value >= 0 && value <= 40000000;
+    }
+
+    function isValidUsageSummary() {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'hasLoggedIn',
+          'lastLogin',
+          'lastActive',
+          'screenTimeSeconds',
+          'updatedAt'
+        ])
+        && (!('hasLoggedIn' in d) || d.hasLoggedIn is bool)
+        && (!('lastLogin' in d) || d.lastLogin is timestamp)
+        && (!('lastActive' in d) || d.lastActive is timestamp)
+        && (!('screenTimeSeconds' in d) || isUsageNumber(d.screenTimeSeconds))
+        && (!('updatedAt' in d) || d.updatedAt is timestamp);
+    }
+
+    function isValidUsageDay(dayId) {
+      let d = request.resource.data;
+      return dayId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.keys().hasOnly(['dateKey', 'screenTimeSeconds', 'updatedAt'])
+        && d.dateKey == dayId
+        && isUsageNumber(d.screenTimeSeconds)
+        && d.updatedAt is timestamp;
+    }
+
+    // In-app feedback. Note is typed by the person. No question or AI reply fields.
+    function isValidAppFeedback() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'type', 'note', 'screen', 'createdAt', 'appVersion'])
+        && d.uid == request.auth.uid
+        && d.type in ['bug', 'confusing', 'idea', 'content_concern']
+        && d.note is string
+        && d.note.size() > 0
+        && d.note.size() <= 500
+        && (
+          !('screen' in d)
+          || d.screen == null
+          || (d.screen is string && d.screen.size() > 0 && d.screen.size() <= 80)
+        )
+        && d.createdAt is timestamp
+        && d.appVersion is string
+        && d.appVersion.size() > 0
+        && d.appVersion.size() <= 40;
+    }
+
+    // Earlier My Profile product notes. Overall admin reads the list.
+    function isValidProductFeedback() {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'uid', 'email', 'displayName', 'text', 'type', 'source', 'createdAt'
+        ])
+        && d.keys().hasAll(['uid', 'text', 'type', 'source', 'createdAt'])
+        && d.uid == request.auth.uid
+        && d.uid is string
+        && d.uid.size() > 0
+        && d.uid.size() <= 128
+        && d.text is string
+        && d.text.size() >= 1
+        && d.text.size() <= 1000
+        && d.type in ['bug', 'suggestion', 'other']
+        && d.source == 'profile'
+        && d.createdAt is timestamp
+        && (
+          !('email' in d)
+          || (d.email is string && d.email.size() >= 3 && d.email.size() <= 320)
+        )
+        && (
+          !('displayName' in d)
+          || (
+            d.displayName is string
+            && d.displayName.size() >= 1
+            && d.displayName.size() <= 80
+          )
+        );
+    }
+
+    // Helpful? Yes/No. Flag and optional theme only — never the question or reply.
+    function isValidReplyHelpfulVote() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['helpful', 'theme', 'createdAt', 'source'])
+        && d.keys().hasAll(['helpful', 'createdAt', 'source'])
+        && d.helpful is bool
+        && d.source == 'seeking_gods_wisdom'
+        && d.createdAt is timestamp
+        && (
+          !('theme' in d)
+          || (
+            d.theme is string
+            && d.theme in [
+              'prayer', 'sacraments', 'scripture', 'relationships_chastity',
+              'suffering_grief', 'vocation', 'moral_decision', 'other'
+            ]
+          )
+        );
+    }
+
+    function isValidGiftSortOrder(data) {
+      return !('sortOrder' in data)
+        || data.sortOrder == null
+        || (
+          (data.sortOrder is int || data.sortOrder is float)
+          && data.sortOrder >= 0
+          && data.sortOrder <= 5000
+        );
+    }
+
+    // Keep the original author. A Gift saved before createdByUid existed may gain one.
+    function giftAuthorUnchanged() {
+      let previous = resource.data.get('createdByUid', '');
+      return !(previous is string)
+        || previous == ''
+        || previous == request.resource.data.createdByUid;
+    }
+
+    function memberGroupIds(orgId, memberId) {
+      return get(/databases/$(database)/documents/organizations/$(orgId)/members/$(memberId)).data.get('groupIds', []);
     }
 
     function memberHasGroup(orgId, memberId, groupId) {
       return exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(memberId))
-        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(memberId)).data.get('groupIds', []).hasAny([groupId]);
+        && memberGroupIds(orgId, memberId) is list
+        && memberGroupIds(orgId, memberId).hasAny([groupId]);
     }
 
     function canManageOrgGroups(orgId) {
@@ -231,6 +364,36 @@ service cloud.firestore {
         || resource.data.get('status', '') == 'published';
     }
 
+    function optionalString(data, key) {
+      return !(key in data) || data[key] == null || data[key] is string;
+    }
+
+    // Shared journey. Response can be a full pastoral answer, so the cap is wide.
+    function isValidWalkTogetherCreate() {
+      let d = request.resource.data;
+      return d.createdByUid == request.auth.uid
+        && d.title is string
+        && d.title.size() > 0
+        && d.title.size() <= 500
+        && d.question is string
+        && d.question.size() > 0
+        && d.question.size() <= 20000
+        && d.response is string
+        && d.response.size() > 0
+        && d.response.size() <= 100000
+        && d.upvotes == 0
+        && d.createdAt is timestamp
+        && optionalString(d, 'shareType')
+        && optionalString(d, 'linkedActivityId')
+        && optionalString(d, 'giftDescription')
+        && optionalString(d, 'personalNote')
+        && optionalString(d, 'sharedByDisplayName')
+        && optionalString(d, 'favoriteSaint')
+        && optionalString(d, 'linkedPrayerId')
+        && optionalString(d, 'brand')
+        && (!('shareAnonymously' in d) || d.shareAnonymously is bool);
+    }
+
     match /saints/{slug} {
       allow read: if isPublishedSaint() || isAdmin();
       allow create, update, delete: if isAdmin();
@@ -248,11 +411,23 @@ service cloud.firestore {
       // Member copies of a group Gift. The owner already writes their own gifts.
       // A group manager may write only a groupGift copy for an accepted member.
       match /gifts/{giftId} {
+        // Owner reads their own Gifts through the user wildcard below.
+        // Overall admin may read completion records for the group scorecard.
+        // The scorecard uses title and completed dates only — not question text.
+        allow read: if isVerifiedPlatformAdmin();
         allow create, update: if canDeliverGroupGiftCopy(uid);
+        // Refresh the member copy after an admin edit or reorder.
+        // Use get() so a missing field does not reject the whole write.
+        allow create, update: if isVerifiedPlatformAdmin()
+          && request.resource.data.get('userId', uid) == uid
+          && (
+            request.resource.data.get('source', '') == 'groupGift'
+            || resource.data.get('source', '') == 'groupGift'
+          );
         allow update, delete: if resource.data.get('source', '') == 'groupGift'
           && canManageGroupGifts(
-            resource.data.organizationId,
-            resource.data.groupId
+            resource.data.get('organizationId', ''),
+            resource.data.get('groupId', '')
           );
       }
 
@@ -301,6 +476,19 @@ service cloud.firestore {
           && canManageOrgGroups(request.resource.data.organizationId);
       }
 
+      // Login and screen time for the group scorecard. Not chat or history.
+      match /usageSummary/{docId} {
+        allow read: if isUser(uid) || isVerifiedPlatformAdmin();
+        allow create, update: if isUser(uid)
+          && docId == 'current'
+          && isValidUsageSummary();
+      }
+
+      match /usageDays/{dayId} {
+        allow read: if isUser(uid) || isVerifiedPlatformAdmin();
+        allow create, update: if isUser(uid) && isValidUsageDay(dayId);
+      }
+
       match /{subcollection}/{document=**} {
         allow read, write: if isUser(uid) && subcollection != 'chatQuota';
       }
@@ -319,12 +507,12 @@ service cloud.firestore {
     }
 
     match /platformUsage/daily/days/{dayId} {
-      allow read: if isAdmin();
+      allow read: if isVerifiedPlatformAdmin();
       allow create, update: if signedIn();
     }
 
     match /platformUsage/meta/docs/{docId} {
-      allow read: if isAdmin();
+      allow read: if isVerifiedPlatformAdmin();
       allow create, update: if signedIn() && docId == 'tracking';
     }
 
@@ -346,12 +534,15 @@ service cloud.firestore {
             || isGroupMember(orgId, groupId);
           allow create: if canManageGroupGifts(orgId, groupId)
             && isValidGroupGiftDef(orgId, groupId)
-            && request.resource.data.createdByUid == request.auth.uid;
+            && request.resource.data.createdByUid == request.auth.uid
+            && request.resource.data.createdAt is timestamp;
           allow update: if canManageGroupGifts(orgId, groupId)
             && isValidGroupGiftDef(orgId, groupId)
-            && request.resource.data.createdByUid == resource.data.createdByUid
-            && request.resource.data.organizationId == resource.data.organizationId
-            && request.resource.data.groupId == resource.data.groupId;
+            && giftAuthorUnchanged()
+            && request.resource.data.organizationId == orgId
+            && request.resource.data.groupId == groupId
+            && request.resource.data.organizationId == resource.data.get('organizationId', orgId)
+            && request.resource.data.groupId == resource.data.get('groupId', groupId);
           allow delete: if canManageGroupGifts(orgId, groupId);
         }
 
@@ -445,6 +636,38 @@ service cloud.firestore {
         || isVerifiedPlatformAdmin()
         || isOrgAdmin(orgId)
       );
+    }
+
+    match /productFeedback/{feedbackId} {
+      allow create: if signedIn() && isValidProductFeedback();
+      allow read, delete: if isVerifiedPlatformAdmin();
+    }
+
+    // Signed-in Yes/No. Platform admin lists them (orderBy createdAt). No one else reads them.
+    match /replyHelpfulVotes/{voteId} {
+      allow create: if signedIn() && isValidReplyHelpfulVote();
+      allow read: if isVerifiedPlatformAdmin();
+    }
+
+    // Private notes. Author reads their own. Platform admin lists all (orderBy createdAt).
+    match /feedback/{feedbackId} {
+      allow read: if isVerifiedPlatformAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && isValidAppFeedback();
+    }
+
+    // Community feed. List uses orderBy createdAt, so this must be allow read.
+    // Private My History stays under users/{uid} and is not in this collection.
+    match /walkTogether/{journeyId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && isValidWalkTogetherCreate();
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes'])
+        && request.resource.data.upvotes is int
+        && resource.data.upvotes is int
+        && request.resource.data.upvotes == resource.data.upvotes + 1;
+      allow delete: if signedIn()
+        && resource.data.createdByUid == request.auth.uid;
     }
   }
 }

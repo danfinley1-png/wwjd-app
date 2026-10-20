@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,19 +21,32 @@ class UsageAnalyticsBootstrap extends ConsumerStatefulWidget {
 class _UsageAnalyticsBootstrapState extends ConsumerState<UsageAnalyticsBootstrap>
     with WidgetsBindingObserver {
   bool _sessionStarted = false;
+  Timer? _flushTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _flushTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!_isInForeground()) return;
+      UsageAnalyticsService.instance.flushOpenSession();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _startSession());
   }
 
   @override
   void dispose() {
+    _flushTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     UsageAnalyticsService.instance.endSession();
     super.dispose();
+  }
+
+  bool _isInForeground() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null ||
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
   }
 
   @override

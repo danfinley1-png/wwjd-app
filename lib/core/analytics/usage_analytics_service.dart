@@ -22,9 +22,11 @@ class UsageAnalyticsService {
   static UsageAnalyticsService get instance =>
       _instance ??= UsageAnalyticsService();
 
-  DateTime? _sessionStartedAt;
-  bool _sessionStartLogged = false;
+  DateTime? _unflushedSince;
   bool _metaInitialized = false;
+
+  /// One flush never counts a long sleep or a hidden tab as screen time.
+  static const maxFlushSeconds = 90;
 
   CollectionReference<Map<String, dynamic>> get _days =>
       _firestore.collection('platformUsage').doc('daily').collection('days');
@@ -32,19 +34,18 @@ class UsageAnalyticsService {
   DocumentReference<Map<String, dynamic>> get _metaDoc =>
       _firestore.collection('platformUsage').doc('meta');
 
-  /// Starts an aggregate session (once per app launch).
+  /// Starts a timed visit. A later call does nothing until [endSession].
   Future<void> startSession(UsageDeviceClass deviceClass) async {
-    if (_sessionStartLogged) return;
+    if (_unflushedSince != null) return;
+    _unflushedSince = DateTime.now();
 
     if (!await _hasAuthenticatedUser()) {
+      _unflushedSince = null;
       debugPrint(
         'UsageAnalyticsService.startSession: skipped — no Firebase Auth user yet.',
       );
       return;
     }
-
-    _sessionStartLogged = true;
-    _sessionStartedAt = DateTime.now();
 
     try {
       await _ensureTrackingMeta();
@@ -54,26 +55,46 @@ class UsageAnalyticsService {
         deviceClass.sessionsField: 1,
         if (isGuest) 'guestSessions': 1 else 'registeredSessions': 1,
       });
+      await _markUserSessionStart();
     } catch (e, st) {
-      _sessionStartLogged = false;
-      _sessionStartedAt = null;
       debugPrint('UsageAnalyticsService.startSession: $e\n$st');
     }
   }
 
-  /// Records session duration when the app backgrounds or closes.
+  /// Saves time spent since the last flush and keeps the visit open.
+  ///
+  /// The website used to wait until the tab closed. That write was cancelled
+  /// with the page, so accounts showed a sign-in and 0 screen time.
+  Future<void> flushOpenSession() async {
+    final seconds = _claimSeconds(close: false);
+    if (seconds == null) return;
+    await _writeScreenTime(seconds, debugLabel: 'flushOpenSession');
+  }
+
+  /// Saves the open slice of time and ends the visit so the next open can start.
   Future<void> endSession() async {
-    final started = _sessionStartedAt;
-    if (started == null) return;
-    _sessionStartedAt = null;
+    final seconds = _claimSeconds(close: true);
+    if (seconds == null) return;
+    await _writeScreenTime(seconds, debugLabel: 'endSession');
+  }
 
-    final seconds = DateTime.now().difference(started).inSeconds;
-    if (seconds <= 0 || seconds > 86400) return;
+  int? _claimSeconds({required bool close}) {
+    final started = _unflushedSince;
+    if (started == null) return null;
+    final now = DateTime.now();
+    _unflushedSince = close ? null : now;
+    var seconds = now.difference(started).inSeconds;
+    if (seconds <= 0) return null;
+    if (seconds > maxFlushSeconds) seconds = maxFlushSeconds;
+    return seconds;
+  }
 
+  Future<void> _writeScreenTime(int seconds, {required String debugLabel}) async {
     try {
       await _incrementDay({'sessionDurationSeconds': seconds});
+      await _addUserScreenTime(seconds);
     } catch (e, st) {
-      debugPrint('UsageAnalyticsService.endSession: $e\n$st');
+      debugPrint('UsageAnalyticsService.$debugLabel: $e\n$st');
     }
   }
 
@@ -114,6 +135,62 @@ class UsageAnalyticsService {
       await _auth.authStateChanges().first.timeout(const Duration(seconds: 5));
     } catch (_) {}
     return _auth.currentUser != null;
+  }
+
+  DocumentReference<Map<String, dynamic>>? get _userSummary {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return null;
+    return _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('usageSummary')
+        .doc('current');
+  }
+
+  /// Records that this account opened the app. Does not store questions or Gifts.
+  Future<void> _markUserSessionStart() async {
+    final summary = _userSummary;
+    if (summary == null) return;
+    final now = FieldValue.serverTimestamp();
+    await summary.set(
+      {
+        'hasLoggedIn': true,
+        'lastLogin': now,
+        'lastActive': now,
+        'updatedAt': now,
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  /// Adds this visit's seconds to the account total and to today's bucket.
+  Future<void> _addUserScreenTime(int seconds) async {
+    final uid = _auth.currentUser?.uid;
+    final summary = _userSummary;
+    if (uid == null || summary == null) return;
+    final now = FieldValue.serverTimestamp();
+    final dayKey = _dayKey(DateTime.now());
+    await summary.set(
+      {
+        'screenTimeSeconds': FieldValue.increment(seconds),
+        'lastActive': now,
+        'updatedAt': now,
+      },
+      SetOptions(merge: true),
+    );
+    await _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('usageDays')
+        .doc(dayKey)
+        .set(
+      {
+        'dateKey': dayKey,
+        'screenTimeSeconds': FieldValue.increment(seconds),
+        'updatedAt': now,
+      },
+      SetOptions(merge: true),
+    );
   }
 
   Future<void> _incrementDay(Map<String, int> increments) async {

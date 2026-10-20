@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../core/history_conversations.dart';
 import '../core/providers/app_providers.dart';
 import '../models/chat_message.dart';
+import '../widgets/quiet_feedback_link.dart';
 import '../widgets/share_actions_bar.dart';
 import '../widgets/linked_markdown_body.dart';
 
@@ -112,6 +113,7 @@ class _MyHistoryScreenState extends ConsumerState<MyHistoryScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: const QuietFeedbackLink(screenName: 'My History'),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _loadError != null

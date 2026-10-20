@@ -36,6 +36,9 @@ class AppConfig {
   }
 
   static const String appName = 'WWJD - DI';
+
+  /// Stored on in-app feedback. Keep in step with `pubspec.yaml` `version`.
+  static const String appVersion = '1.0.0+1';
   /// Full product name shown in the mobile header (no spaces around hyphen).
   static const String mobileDisplayName = 'WWJD-DI';
 

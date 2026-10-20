@@ -276,6 +276,42 @@ class GiftWorkspace {
     }).toList();
   }
 
+  /// Use a completion recorded in this session when the loaded Gift does not
+  /// yet include it. The phone can keep showing the list from before the save.
+  static List<GiftActivity> applyGiftProgress(
+    List<GiftActivity> gifts,
+    Map<String, GiftActivity> progress,
+  ) {
+    if (progress.isEmpty) return gifts;
+    return [
+      for (final gift in gifts) _withGiftProgress(gift, progress[gift.id]),
+    ];
+  }
+
+  static GiftActivity _withGiftProgress(
+    GiftActivity saved,
+    GiftActivity? recorded,
+  ) {
+    if (recorded == null || recorded.id != saved.id) return saved;
+    if (recorded.completionDates.any(saved.completionDates.contains)) {
+      return saved;
+    }
+    if (GiftTracking.isOneTime(recorded) &&
+        recorded.status == GiftStatus.completed &&
+        saved.status == GiftStatus.completed) {
+      return saved;
+    }
+    return saved.copyWith(
+      completionDates: recorded.completionDates,
+      lastCompleted: recorded.lastCompleted,
+      totalCompletions: recorded.totalCompletions,
+      currentStreak: recorded.currentStreak,
+      completedAt: recorded.completedAt,
+      isCompleted: recorded.isCompleted,
+      status: recorded.status,
+    );
+  }
+
   static int dueTodayCount({
     required List<GiftActivity> gifts,
     required List<GroupPracticeInstance> practices,

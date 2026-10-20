@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../firestore_auth_retry.dart';
 import '../group_practice_tracking.dart';
@@ -38,12 +39,18 @@ class GroupPracticeService {
     return firestoreSnapshotsRetrying(
       auth: _auth,
       snapshots: () => query.snapshots(),
-    ).map(
-      (snap) => snap.docs
-          .map((doc) => GroupPracticeInstance.fromMap(doc.id, doc.data()))
-          .where((p) => p.active)
-          .toList(),
-    );
+    ).map((snap) {
+      final practices = <GroupPracticeInstance>[];
+      for (final doc in snap.docs) {
+        try {
+          final practice = GroupPracticeInstance.fromMap(doc.id, doc.data());
+          if (practice.active) practices.add(practice);
+        } catch (e, st) {
+          debugPrint('GroupPracticeService: skipped ${doc.id}: $e\n$st');
+        }
+      }
+      return practices;
+    });
   }
 
   Future<List<GroupPracticeInstance>> getGroupPractices() async {
