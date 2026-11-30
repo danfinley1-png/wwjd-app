@@ -1,4 +1,4 @@
-# Seeds feast saints in Firestore (peter-claver, pio-pietrelcina, holy-archangels, faustina).
+# Seeds feast saints in Firestore (peter-claver, pio-pietrelcina, holy-archangels, faustina, andrew-the-apostle).
 # Does NOT require gcloud — only a Firebase service account key JSON.
 #
 # One-time setup:
