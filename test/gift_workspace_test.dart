@@ -135,7 +135,7 @@ void main() {
   });
 
   group('Due today', () {
-    test('Due today excludes weekly/monthly period-due items', () {
+    test('Due today includes weekly gifts due this week', () {
       final daily = _gift(id: 'daily');
       final weekly = _gift(id: 'weekly', frequency: 'Weekly');
       final monthly = _gift(id: 'monthly', frequency: 'Monthly');
@@ -144,7 +144,16 @@ void main() {
         monday,
         GiftScheduleFilter.dueToday,
       );
-      expect(items.map((g) => g.id), ['daily']);
+      expect(items.map((g) => g.id), ['daily', 'weekly']);
+      expect(GiftTracking.dueStatusLabel(weekly, monday), 'Due this week');
+      expect(
+        GiftWorkspace.dueTodayCount(
+          gifts: [daily, weekly, monthly],
+          practices: const [],
+          now: monday,
+        ),
+        2,
+      );
     });
 
     test('recording a completion lowers Due today and raises Completed today', () {

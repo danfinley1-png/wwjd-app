@@ -123,6 +123,15 @@
       "collectionGroup": "serviceProjects",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "orgId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "assignedGroupIds", "arrayConfig": "CONTAINS" }
+      ]
+    },
+    {
+      "collectionGroup": "serviceProjects",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "proposedByUid", "order": "ASCENDING" },
         { "fieldPath": "createdAt", "order": "DESCENDING" }
       ]

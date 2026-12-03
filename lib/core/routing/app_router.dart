@@ -113,7 +113,7 @@ GoRouter createAppRouter(Ref ref) {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(state.error?.toString() ?? 'Unknown route'),
+            const Text('This page could not be found.'),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => goToAppHome(context),

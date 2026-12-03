@@ -54,7 +54,13 @@ class GiftWorkspace {
   }
 
   static bool giftDueToday(GiftActivity gift, [DateTime? now]) {
-    return isOnSchedule(gift, now) && GiftTracking.isDueToday(gift, now);
+    if (!isOnSchedule(gift, now)) return false;
+    // Weekly gifts that are still open this week stay on Due today.
+    // Their row label remains "Due this week".
+    if (GiftTracking.duePeriod(gift) == GiftDuePeriod.weekly) {
+      return GiftTracking.isDueThisWeek(gift, now);
+    }
+    return GiftTracking.isDueToday(gift, now);
   }
 
   static bool giftDueThisWeek(GiftActivity gift, [DateTime? now]) {

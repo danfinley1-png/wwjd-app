@@ -14,6 +14,7 @@ import '../core/responsive_layout.dart';
 import '../create_activity_dialog.dart';
 import '../models/gift_activity.dart';
 import '../models/group_practice_instance.dart';
+import '../widgets/gift_week_card.dart';
 import '../widgets/gifts_workspace_tiles.dart';
 import '../widgets/quiet_feedback_link.dart';
 import '../widgets/member_service_projects_section.dart';
@@ -565,20 +566,36 @@ class _ScheduleTab extends StatelessWidget {
               onOpen: () => onOpenPractice(practice),
             ),
           for (final gift in gifts)
-            GiftsWorkTile(
-              key: ValueKey(gift.id),
-              gift: gift,
-              brandLogoUrl: Organization.resolveLogoUrl(
-                organizationLogoUrl: gift.organizationId == null
-                    ? null
-                    : orgLogos[gift.organizationId],
-                fallback: gift.groupLogoUrl,
+            if (GiftTracking.duePeriod(gift) == GiftDuePeriod.daily)
+              GiftWeekCard(
+                key: ValueKey(gift.id),
+                gift: gift,
+                brandLogoUrl: Organization.resolveLogoUrl(
+                  organizationLogoUrl: gift.organizationId == null
+                      ? null
+                      : orgLogos[gift.organizationId],
+                  fallback: gift.groupLogoUrl,
+                ),
+                userPhotoUrl: userPhotoUrl,
+                photoCacheBustMs: photoCacheBustMs,
+                onComplete: () => onCompleteGift(gift),
+                onOpen: () => onOpenGift(gift),
+              )
+            else
+              GiftsWorkTile(
+                key: ValueKey(gift.id),
+                gift: gift,
+                brandLogoUrl: Organization.resolveLogoUrl(
+                  organizationLogoUrl: gift.organizationId == null
+                      ? null
+                      : orgLogos[gift.organizationId],
+                  fallback: gift.groupLogoUrl,
+                ),
+                userPhotoUrl: userPhotoUrl,
+                photoCacheBustMs: photoCacheBustMs,
+                onComplete: () => onCompleteGift(gift),
+                onOpen: () => onOpenGift(gift),
               ),
-              userPhotoUrl: userPhotoUrl,
-              photoCacheBustMs: photoCacheBustMs,
-              onComplete: () => onCompleteGift(gift),
-              onOpen: () => onOpenGift(gift),
-            ),
         ],
       ],
     );

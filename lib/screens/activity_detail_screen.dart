@@ -12,6 +12,7 @@ import '../core/user_text_input.dart';
 import '../models/gift_activity.dart';
 import '../models/gift_status.dart';
 import '../widgets/gift_share_dialog.dart';
+import '../widgets/gift_week_card.dart';
 import '../widgets/gift_reminder_section.dart';
 import '../widgets/gift_prayer_link_tile.dart';
 import '../widgets/group_brand_mark.dart';
@@ -365,6 +366,10 @@ class _ActivityDetailScreenState extends ConsumerState<ActivityDetailScreen> {
                   ],
                 ),
               ),
+            ],
+            if (GiftTracking.duePeriod(_activity) == GiftDuePeriod.daily) ...[
+              GiftWeekStrip(gift: _activity),
+              const SizedBox(height: 16),
             ],
             const Text(
               'Activity',
