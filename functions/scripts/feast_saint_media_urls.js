@@ -1,6 +1,8 @@
 /** Validates Firebase Storage download URLs; resolves gs:// to https for seed scripts. */
+const { SAINT_MEDIA_BUCKET } = require("../saint_media_bucket");
+
 const FIREBASE_STORAGE_PREFIX = "https://firebasestorage.googleapis.com/";
-const DEFAULT_BUCKET = "wwjd-di-e36ce.firebasestorage.app";
+const DEFAULT_BUCKET = SAINT_MEDIA_BUCKET;
 
 const PLACEHOLDER_MARKERS = ["PASTE_", "TODO", "YOUR_TOKEN"];
 
@@ -219,15 +221,100 @@ async function readHolyArchangelsMediaUrls(adminStorage) {
   };
 }
 
+const ANDREW_THE_APOSTLE_ID = "andrew-the-apostle";
+
+/** Storage object paths for saints/andrew-the-apostle (bucket: SAINT_MEDIA_BUCKET). */
+const ANDREW_THE_APOSTLE_PATHS = {
+  videoLandscapeUrl: "Saints/2026-11-30-andrew-the-apostle/landscape.mp4",
+  videoPortraitUrl: "Saints/2026-11-30-andrew-the-apostle/portrait.mp4",
+  posterPortraitUrl: "Saints/2026-11-30-andrew-the-apostle/poster.png",
+};
+
+/**
+ * Download URLs for saints/andrew-the-apostle.
+ * This module is the only place these URLs are written. Env may override
+ * with another https download URL; gs:// and PASTE are refused.
+ */
+const ANDREW_THE_APOSTLE_MEDIA = {
+  videoLandscapeUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-11-30-andrew-the-apostle%2Flandscape.mp4?alt=media&token=15e1af86-4d0d-4ee6-beec-d24c16b1ed87",
+  videoPortraitUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-11-30-andrew-the-apostle%2Fportrait.mp4?alt=media&token=15766862-1718-44e6-8d68-f1aadcdb31b6",
+  posterPortraitUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-11-30-andrew-the-apostle%2Fposter.png?alt=media&token=ca4b618e-34f7-48ef-a9f1-af0e78638a47",
+};
+
+function bucketFromDownloadUrl(url) {
+  try {
+    const u = new URL(url.trim());
+    const m = u.pathname.match(/^\/v0\/b\/([^/]+)\/o\/.+$/);
+    return m ? decodeURIComponent(m[1]) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * St. Andrew the Apostle (saints/andrew-the-apostle).
+ * Defaults are the Console download URLs above. An env value, when set,
+ * must already be https in SAINT_MEDIA_BUCKET.
+ */
+function readAndrewTheApostleMediaUrls() {
+  const specs = [
+    [
+      process.env.ANDREW_VIDEO_LANDSCAPE_URL ||
+        ANDREW_THE_APOSTLE_MEDIA.videoLandscapeUrl,
+      "ANDREW_VIDEO_LANDSCAPE_URL",
+      "videoLandscapeUrl",
+    ],
+    [
+      process.env.ANDREW_VIDEO_PORTRAIT_URL ||
+        ANDREW_THE_APOSTLE_MEDIA.videoPortraitUrl,
+      "ANDREW_VIDEO_PORTRAIT_URL",
+      "videoPortraitUrl",
+    ],
+    [
+      process.env.ANDREW_POSTER_PORTRAIT_URL ||
+        ANDREW_THE_APOSTLE_MEDIA.posterPortraitUrl,
+      "ANDREW_POSTER_PORTRAIT_URL",
+      "posterPortraitUrl",
+    ],
+  ];
+
+  const resolved = {};
+  for (const [raw, envName, field] of specs) {
+    const checked = finalMediaUrlOrRefuse(raw, envName);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    if (bucketFromDownloadUrl(checked.value) !== SAINT_MEDIA_BUCKET) {
+      return {
+        ok: false,
+        error: `${envName} must use bucket ${SAINT_MEDIA_BUCKET}`,
+      };
+    }
+    const objectPath = storagePathFromDownloadUrl(checked.value);
+    if (objectPath !== ANDREW_THE_APOSTLE_PATHS[field]) {
+      return {
+        ok: false,
+        error: `${envName} must point at ${ANDREW_THE_APOSTLE_PATHS[field]}`,
+      };
+    }
+    resolved[field] = checked.value;
+  }
+  return { ok: true, ...resolved };
+}
+
 module.exports = {
   isValidFirestoreMediaUrl,
   finalMediaUrlOrRefuse,
   readFaustinaMediaUrls,
   readHolyArchangelsMediaUrls,
+  readAndrewTheApostleMediaUrls,
   resolveMediaInput,
   storagePathFromDownloadUrl,
   buildDownloadUrl,
   FAUSTINA_STORAGE,
   FIREBASE_STORAGE_PREFIX,
   DEFAULT_BUCKET,
+  ANDREW_THE_APOSTLE_ID,
+  SAINT_MEDIA_BUCKET,
 };

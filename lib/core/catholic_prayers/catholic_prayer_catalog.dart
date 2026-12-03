@@ -586,6 +586,21 @@ R. Amen.''',
           'Standard form of the Litany of the Saints from the Roman Rite. '
           'Additional saints may be inserted as permitted by liturgical law.',
     ),
+    CatholicPrayer(
+      id: 'st_andrew_christmas_novena',
+      displayName: 'St. Andrew Christmas Novena',
+      aliases: [
+        'st andrew christmas novena',
+        'st. andrew christmas novena',
+        'saint andrew christmas novena',
+        'andrew christmas novena',
+        'christmas novena',
+      ],
+      body: '''Hail and blessed be the hour and moment in which the Son of God was born of the most pure Virgin Mary, at midnight, in Bethlehem, in the piercing cold. In that hour vouchsafe, I beseech Thee, O my God, to hear my prayer and grant my desires (mention your intentions here), through the merits of Our Savior Jesus Christ, and of His blessed Mother.
+Amen.''',
+      attribution:
+          'Traditionally prayed fifteen times a day from the Feast of St. Andrew (November 30) until Christmas Eve. Though named for St. Andrew, the prayer is addressed to God and prepares our hearts for the Nativity. Mention your intentions where indicated.',
+    ),
   ];
 
   /// Prayers sorted alphabetically by common English title.

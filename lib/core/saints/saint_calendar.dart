@@ -118,6 +118,74 @@ class SaintCalendar {
     return best;
   }
 
+  /// True when this feast's month and day are still ahead in the current civil year.
+  static bool isAheadThisYear(SaintEntry saint, [DateTime? reference]) {
+    if (!hasFeastDate(saint)) return false;
+    final today = todayInNewYork(reference);
+    final month = saint.feastMonth!;
+    final day = saint.feastDayOfMonth!;
+    return month > today.month || (month == today.month && day > today.day);
+  }
+
+  /// Saint named on the "Next feast" line.
+  ///
+  /// Uses the next published feast still ahead this civil year. When every
+  /// feast date is already past, uses the most recent feast so the line moves
+  /// as soon as a saint with a later date is added.
+  static SaintEntry? feastForNextLine(
+    List<SaintEntry> published, [
+    DateTime? reference,
+  ]) {
+    return _earliestFeastThisYear(published, reference, ahead: true) ??
+        _earliestFeastThisYear(published, reference, ahead: false);
+  }
+
+  static SaintEntry? _earliestFeastThisYear(
+    List<SaintEntry> published,
+    DateTime? reference, {
+    required bool ahead,
+  }) {
+    final today = todayInNewYork(reference);
+    SaintEntry? best;
+    var bestKey = ahead ? 9999 : -1;
+    for (final saint in publishedFeastFilms(published)) {
+      if (!hasFeastDate(saint) || isFeastToday(saint, reference)) continue;
+      final key = saint.feastMonth! * 100 + saint.feastDayOfMonth!;
+      final todayKey = today.month * 100 + today.day;
+      final isAhead = key > todayKey;
+      if (isAhead != ahead) continue;
+      final better = ahead ? key < bestKey : key > bestKey;
+      if (better) {
+        bestKey = key;
+        best = saint;
+      }
+    }
+    return best;
+  }
+
+  static String nextFeastSubtitle(SaintEntry saint, [DateTime? reference]) {
+    if (isAheadThisYear(saint, reference)) {
+      final days = daysUntilFeast(saint, reference);
+      final unit = days == 1 ? 'day' : 'days';
+      return 'Feast in $days $unit · ${feastLabel(saint)}';
+    }
+    return feastLabel(saint);
+  }
+
+  /// Published feast films, soonest upcoming date first.
+  static List<SaintEntry> feastsByUpcoming(
+    List<SaintEntry> all, [
+    DateTime? reference,
+  ]) {
+    final films = publishedFeastFilms(all);
+    films.sort((a, b) {
+      final days = daysUntilFeast(a, reference).compareTo(daysUntilFeast(b, reference));
+      if (days != 0) return days;
+      return a.name.compareTo(b.name);
+    });
+    return films;
+  }
+
   static String feastLabel(SaintEntry saint) {
     if (!hasFeastDate(saint)) {
       return saint.feastDayLabel.trim();
