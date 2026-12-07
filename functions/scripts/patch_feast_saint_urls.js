@@ -3,9 +3,10 @@
  * Holy Archangels: ARCHANGELS_VIDEO_LANDSCAPE_URL, ARCHANGELS_VIDEO_PORTRAIT_URL,
  * ARCHANGELS_POSTER_PORTRAIT_URL — or run seed_holy_archangels.js
  *
- * St. Andrew the Apostle uses the download URLs in feast_saint_media_urls.js.
- * Pass a document id to patch only that saint:
+ * St. Andrew the Apostle and St. Ambrose use the download URLs in
+ * feast_saint_media_urls.js. Pass a document id to patch only that saint:
  *   node functions/scripts/patch_feast_saint_urls.js andrew-the-apostle
+ *   node functions/scripts/patch_feast_saint_urls.js ambrose
  */
 const admin = require("firebase-admin");
 const fs = require("fs");
@@ -14,9 +15,12 @@ const {
   isValidFirestoreMediaUrl,
   readHolyArchangelsMediaUrls,
   readAndrewTheApostleMediaUrls,
+  readAmbroseMediaUrls,
   ANDREW_THE_APOSTLE_ID,
+  AMBROSE_ID,
 } = require("./feast_saint_media_urls");
 const { andrewTheApostleDoc } = require("./andrew_the_apostle_doc");
+const { ambroseDoc } = require("./ambrose_doc");
 
 const DEFAULT_PROJECT_ID = "wwjd-di-e36ce";
 
@@ -55,10 +59,10 @@ function wanted(id, only) {
   return only.length === 0 || only.includes(id);
 }
 
-async function patchAndrewTheApostle() {
-  const media = readAndrewTheApostleMediaUrls();
+async function patchFeastSaint(docId, readMedia, buildDoc) {
+  const media = readMedia();
   if (!media.ok) {
-    console.error("Refusing saints/" + ANDREW_THE_APOSTLE_ID + ": " + media.error);
+    console.error("Refusing saints/" + docId + ": " + media.error);
     process.exit(1);
   }
 
@@ -67,14 +71,14 @@ async function patchAndrewTheApostle() {
     videoPortraitUrl: media.videoPortraitUrl,
     posterPortraitUrl: media.posterPortraitUrl,
   };
-  const ref = db.collection("saints").doc(ANDREW_THE_APOSTLE_ID);
+  const ref = db.collection("saints").doc(docId);
   const snap = await ref.get();
   if (!snap.exists) {
-    await ref.set(andrewTheApostleDoc(media));
-    console.log("Created saints/" + ANDREW_THE_APOSTLE_ID);
+    await ref.set(buildDoc(media));
+    console.log("Created saints/" + docId);
   } else {
     await ref.set(urls, { merge: true });
-    console.log("Patched saints/" + ANDREW_THE_APOSTLE_ID);
+    console.log("Patched saints/" + docId);
   }
 
   const after = (await ref.get()).data() || {};
@@ -87,15 +91,28 @@ async function patchAndrewTheApostle() {
     if (!match) ok = false;
   }
   if (!ok) {
-    console.error("saints/" + ANDREW_THE_APOSTLE_ID + " media fields were not confirmed.");
+    console.error("saints/" + docId + " media fields were not confirmed.");
     process.exit(1);
   }
+}
+
+async function patchAndrewTheApostle() {
+  await patchFeastSaint(
+    ANDREW_THE_APOSTLE_ID,
+    readAndrewTheApostleMediaUrls,
+    andrewTheApostleDoc
+  );
+}
+
+async function patchAmbrose() {
+  await patchFeastSaint(AMBROSE_ID, readAmbroseMediaUrls, ambroseDoc);
 }
 
 async function main() {
   const only = requestedDocIds();
   const known = [
     ANDREW_THE_APOSTLE_ID,
+    AMBROSE_ID,
     "peter-claver",
     "pio-pietrelcina",
     "holy-archangels",
@@ -111,6 +128,11 @@ async function main() {
 
   if (wanted(ANDREW_THE_APOSTLE_ID, only)) {
     await patchAndrewTheApostle();
+    any = true;
+  }
+
+  if (wanted(AMBROSE_ID, only)) {
+    await patchAmbrose();
     any = true;
   }
 
