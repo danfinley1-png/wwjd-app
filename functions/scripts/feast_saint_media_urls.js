@@ -303,12 +303,82 @@ function readAndrewTheApostleMediaUrls() {
   return { ok: true, ...resolved };
 }
 
+const AMBROSE_ID = "ambrose";
+
+/** Storage object paths for saints/ambrose (bucket: SAINT_MEDIA_BUCKET). */
+const AMBROSE_PATHS = {
+  videoLandscapeUrl: "Saints/2026-12-07-ambrose/landscape.mp4",
+  videoPortraitUrl: "Saints/2026-12-07-ambrose/portrait.mp4",
+  posterPortraitUrl: "Saints/2026-12-07-ambrose/poster.png",
+};
+
+/**
+ * Download URLs for saints/ambrose.
+ * This module is the only place these URLs are written. Env may override
+ * with another https download URL; gs:// and PASTE are refused.
+ */
+const AMBROSE_MEDIA = {
+  videoLandscapeUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-12-07-ambrose%2Flandscape.mp4?alt=media&token=384d3a6f-fb1b-4103-8ff2-e8e949310914",
+  videoPortraitUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-12-07-ambrose%2Fportrait.mp4?alt=media&token=a2343478-6f99-4b66-88de-ef83ed23d924",
+  posterPortraitUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-12-07-ambrose%2Fposter.png?alt=media&token=0038000d-cd02-401e-93d8-6a800ca2d7a3",
+};
+
+/**
+ * St. Ambrose (saints/ambrose).
+ * Defaults are the Console download URLs above. An env value, when set,
+ * must already be https in SAINT_MEDIA_BUCKET.
+ */
+function readAmbroseMediaUrls() {
+  const specs = [
+    [
+      process.env.AMBROSE_VIDEO_LANDSCAPE_URL || AMBROSE_MEDIA.videoLandscapeUrl,
+      "AMBROSE_VIDEO_LANDSCAPE_URL",
+      "videoLandscapeUrl",
+    ],
+    [
+      process.env.AMBROSE_VIDEO_PORTRAIT_URL || AMBROSE_MEDIA.videoPortraitUrl,
+      "AMBROSE_VIDEO_PORTRAIT_URL",
+      "videoPortraitUrl",
+    ],
+    [
+      process.env.AMBROSE_POSTER_PORTRAIT_URL || AMBROSE_MEDIA.posterPortraitUrl,
+      "AMBROSE_POSTER_PORTRAIT_URL",
+      "posterPortraitUrl",
+    ],
+  ];
+
+  const resolved = {};
+  for (const [raw, envName, field] of specs) {
+    const checked = finalMediaUrlOrRefuse(raw, envName);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    if (bucketFromDownloadUrl(checked.value) !== SAINT_MEDIA_BUCKET) {
+      return {
+        ok: false,
+        error: `${envName} must use bucket ${SAINT_MEDIA_BUCKET}`,
+      };
+    }
+    const objectPath = storagePathFromDownloadUrl(checked.value);
+    if (objectPath !== AMBROSE_PATHS[field]) {
+      return {
+        ok: false,
+        error: `${envName} must point at ${AMBROSE_PATHS[field]}`,
+      };
+    }
+    resolved[field] = checked.value;
+  }
+  return { ok: true, ...resolved };
+}
+
 module.exports = {
   isValidFirestoreMediaUrl,
   finalMediaUrlOrRefuse,
   readFaustinaMediaUrls,
   readHolyArchangelsMediaUrls,
   readAndrewTheApostleMediaUrls,
+  readAmbroseMediaUrls,
   resolveMediaInput,
   storagePathFromDownloadUrl,
   buildDownloadUrl,
@@ -316,5 +386,6 @@ module.exports = {
   FIREBASE_STORAGE_PREFIX,
   DEFAULT_BUCKET,
   ANDREW_THE_APOSTLE_ID,
+  AMBROSE_ID,
   SAINT_MEDIA_BUCKET,
 };

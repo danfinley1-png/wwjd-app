@@ -121,3 +121,25 @@ cd C:\Users\danfi\wwjd_app
 ```
 
 The script must print `SET` for `videoLandscapeUrl`, `videoPortraitUrl`, and `posterPortraitUrl`. It does not deploy hosting or Cloud Functions.
+
+## St. Ambrose
+
+Firestore document: `saints/ambrose` (route `/saints/ambrose`). Feast **December 7** (`feastMonth` 12, `feastDay` 7, `sortDate` `2026-12-07`), rank `memorial`. No other St. Ambrose document id is defined in this repo.
+
+**Storage folder:** `Saints/2026-12-07-ambrose/`
+
+| Object | Firestore field |
+|--------|-----------------|
+| `landscape.mp4` | `videoLandscapeUrl` |
+| `portrait.mp4` | `videoPortraitUrl` |
+| `poster.png` | `posterPortraitUrl` |
+
+The three download URLs live only in `functions/scripts/feast_saint_media_urls.js`. The seed and patch scripts read them from there. If the document is missing, the patch creates it from `functions/scripts/ambrose_doc.js`. If it already exists, the patch merges only those three fields and reads them back.
+
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\path\to\wwjd-di-e36ce-firebase-adminsdk.json"
+cd C:\Users\danfi\wwjd_app
+.\scripts\patch-feast-saint-urls.ps1 ambrose
+```
+
+The script must print `SET` for `videoLandscapeUrl`, `videoPortraitUrl`, and `posterPortraitUrl`. It does not deploy hosting or Cloud Functions.

@@ -1,6 +1,6 @@
 /**
 
- * Feast-day saint films (Claver, Pio, Holy Archangels, St. Faustina, St. Andrew the Apostle).
+ * Feast-day saint films (Claver, Pio, Holy Archangels, St. Faustina, St. Andrew the Apostle, St. Ambrose).
 
  *
 
@@ -46,9 +46,13 @@ const {
 
   readAndrewTheApostleMediaUrls,
 
+  readAmbroseMediaUrls,
+
 } = require("./feast_saint_media_urls");
 
 const { andrewTheApostleDoc } = require("./andrew_the_apostle_doc");
+
+const { ambroseDoc } = require("./ambrose_doc");
 
 
 
@@ -453,6 +457,34 @@ async function main() {
   console.log("videoPortraitUrl:", andrew.videoPortraitUrl);
 
   console.log("posterPortraitUrl:", andrew.posterPortraitUrl);
+
+  wrote = true;
+
+
+
+  const ambroseMedia = readAmbroseMediaUrls();
+
+  if (!ambroseMedia.ok) {
+
+    console.error("Refusing saints/ambrose: " + ambroseMedia.error);
+
+    process.exit(1);
+
+  }
+
+
+
+  const ambrose = ambroseDoc(ambroseMedia);
+
+  await db.collection("saints").doc("ambrose").set(ambrose, { merge: true });
+
+  console.log("Seeded saints/ambrose");
+
+  console.log("videoLandscapeUrl:", ambrose.videoLandscapeUrl);
+
+  console.log("videoPortraitUrl:", ambrose.videoPortraitUrl);
+
+  console.log("posterPortraitUrl:", ambrose.posterPortraitUrl);
 
   wrote = true;
 
