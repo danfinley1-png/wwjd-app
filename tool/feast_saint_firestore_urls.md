@@ -99,3 +99,25 @@ node functions/scripts/storage_download_url.js "gs://wwjd-di-e36ce.firebasestora
 | `PIO_POSTER_URL` | `posterPortraitUrl` |
 
 Partial URL updates: `.\scripts\patch-feast-saint-urls.ps1` (same https rules for Archangels).
+
+## St. Andrew the Apostle
+
+Firestore document: `saints/andrew-the-apostle` (route `/saints/andrew-the-apostle`). Feast **November 30** (`feastMonth` 11, `feastDay` 30, `sortDate` `2026-11-30`), rank `feast`.
+
+**Storage folder:** `Saints/2026-11-30-andrew-the-apostle/`
+
+| Object | Firestore field |
+|--------|-----------------|
+| `landscape.mp4` | `videoLandscapeUrl` |
+| `portrait.mp4` | `videoPortraitUrl` |
+| `poster.png` | `posterPortraitUrl` |
+
+The three download URLs live only in `functions/scripts/feast_saint_media_urls.js`. The seed and patch scripts read them from there. If the document is missing, the patch creates it from `functions/scripts/andrew_the_apostle_doc.js`. If it already exists, the patch merges only those three fields and reads them back.
+
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\path\to\wwjd-di-e36ce-firebase-adminsdk.json"
+cd C:\Users\danfi\wwjd_app
+.\scripts\patch-feast-saint-urls.ps1 andrew-the-apostle
+```
+
+The script must print `SET` for `videoLandscapeUrl`, `videoPortraitUrl`, and `posterPortraitUrl`. It does not deploy hosting or Cloud Functions.

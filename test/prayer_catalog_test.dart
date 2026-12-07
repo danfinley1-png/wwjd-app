@@ -77,6 +77,24 @@ void main() {
       );
     });
 
+    test('includes the St. Andrew Christmas Novena', () {
+      final prayer = CatholicPrayerCatalog.byId('st_andrew_christmas_novena');
+      expect(prayer, isNotNull);
+      expect(prayer!.displayName, 'St. Andrew Christmas Novena');
+      expect(
+        prayer.body,
+        contains('Hail and blessed be the hour and moment'),
+      );
+      expect(prayer.body, contains('(mention your intentions here)'));
+      expect(prayer.body, endsWith('Amen.'));
+      expect(prayer.attribution, contains('November 30'));
+      expect(prayer.attribution, contains('Christmas Eve'));
+      expect(
+        CatholicPrayerCatalog.search('christmas novena').map((p) => p.id),
+        contains('st_andrew_christmas_novena'),
+      );
+    });
+
     test('sortedByTitle is alphabetical', () {
       final titles =
           CatholicPrayerCatalog.sortedByTitle.map((p) => p.displayName).toList();

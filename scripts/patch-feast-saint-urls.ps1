@@ -1,4 +1,7 @@
 # Merge CLAVER_* / PIO_* / ARCHANGELS_* download URLs into Firestore (partial update OK).
+# St. Andrew the Apostle uses the URLs in functions/scripts/feast_saint_media_urls.js.
+# Patch only that document:
+#   .\scripts\patch-feast-saint-urls.ps1 andrew-the-apostle
 $ErrorActionPreference = "Stop"
 
 if (-not $env:GOOGLE_APPLICATION_CREDENTIALS) {
@@ -25,7 +28,7 @@ if (-not (Test-Path -LiteralPath $env:GOOGLE_APPLICATION_CREDENTIALS)) {
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Push-Location $root
 try {
-  node functions/scripts/patch_feast_saint_urls.js
+  node functions/scripts/patch_feast_saint_urls.js @args
   exit $LASTEXITCODE
 } finally {
   Pop-Location

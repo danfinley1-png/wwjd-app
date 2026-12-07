@@ -104,10 +104,12 @@ class _CalendarBodyState extends State<_CalendarBody> {
 
   @override
   Widget build(BuildContext context) {
-    final feastFilms = SaintCalendar.publishedFeastFilms(saints);
+    final feastFilms = SaintCalendar.feastsByUpcoming(saints);
     final legacy = saints.where((s) => !s.isFeastFilm).toList();
     final todaySaint = SaintCalendar.saintForToday(saints);
-    final upcoming = SaintCalendar.nextUpcomingSaint(saints);
+    final upcoming = todaySaint == null
+        ? SaintCalendar.feastForNextLine(saints)
+        : null;
 
     if (feastFilms.isEmpty && legacy.isEmpty) {
       return const Center(
@@ -164,11 +166,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
               type: MaterialType.transparency,
               child: ListTile(
               title: Text(upcoming.name),
-              subtitle: Text(
-                'Feast in ${SaintCalendar.daysUntilFeast(upcoming)} day'
-                '${SaintCalendar.daysUntilFeast(upcoming) == 1 ? '' : 's'} · '
-                '${SaintCalendar.feastLabel(upcoming)}',
-              ),
+              subtitle: Text(SaintCalendar.nextFeastSubtitle(upcoming)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _openSaint(context, upcoming),
               ),
@@ -185,7 +183,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
           ),
           const SizedBox(height: 8),
           for (final saint in feastFilms)
-            if (todaySaint?.slug != saint.slug)
+            if (todaySaint?.slug != saint.slug && upcoming?.slug != saint.slug)
               Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: Material(
