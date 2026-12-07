@@ -360,8 +360,11 @@ service cloud.firestore {
     }
 
     function isPublishedSaint() {
-      return resource.data.get('published', false) == true
-        || resource.data.get('status', '') == 'published';
+      return resource != null
+        && (
+          resource.data.get('published', false) == true
+          || resource.data.get('status', '') == 'published'
+        );
     }
 
     function optionalString(data, key) {
@@ -434,14 +437,10 @@ service cloud.firestore {
         );
     }
 
-    // List rules are not filters. The member Service tab queries by orgId,
-    // assignment, and status. Own proposals query by proposedByUid.
-    function canListServiceProjects() {
-      return signedIn() && (
-        resource.data.proposedByUid == request.auth.uid
-        || canReadServiceProject()
-      );
-    }
+    // List rules are not filters. Each allow below matches one query:
+    // org-wide active, group array-contains-any, or the member's own proposals.
+    // Admin-created projects omit proposedByUid; that field is read with a default.
+
 
     function serviceProjectApproversValid(d) {
       return d.mode == 'selfReported'
@@ -703,7 +702,10 @@ service cloud.firestore {
     }
 
     match /saints/{slug} {
-      allow read: if isPublishedSaint() || isAdmin();
+      // A missing document has no resource. Allow that get so the client can
+      // treat a bad slug as not found instead of permission-denied.
+      allow get: if isAdmin() || resource == null || isPublishedSaint();
+      allow list: if isAdmin() || isPublishedSaint();
       allow create, update, delete: if isAdmin();
     }
 
@@ -948,7 +950,23 @@ service cloud.firestore {
 
     match /serviceProjects/{projectId} {
       allow get: if canReadServiceProject();
-      allow list: if canListServiceProjects();
+      // Separate list allows so one query only has to satisfy one branch.
+      allow list: if isVerifiedPlatformAdmin();
+      allow list: if signedIn()
+        && resource.data.orgId is string
+        && isOrgAdmin(resource.data.orgId);
+      allow list: if signedIn()
+        && resource.data.get('proposedByUid', '') == request.auth.uid;
+      allow list: if signedIn()
+        && resource.data.orgId is string
+        && resource.data.status == 'active'
+        && resource.data.assignmentType == 'organization'
+        && hasOrgMembership(resource.data.orgId);
+      allow list: if signedIn()
+        && resource.data.orgId is string
+        && resource.data.status == 'active'
+        && resource.data.assignedGroupIds is list
+        && hasOrgMembership(resource.data.orgId);
       allow create: if signedIn()
         && isValidServiceProject()
         && (isValidAdminProjectCreate() || isValidMemberProposalCreate());

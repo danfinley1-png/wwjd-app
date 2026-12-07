@@ -13,6 +13,12 @@ Widget buildSaintPosterImage({
   return _SaintPosterHtml(url: url, fit: fit);
 }
 
+/// Small calendar thumbnail. A CSS background paints the same poster the
+/// saint page uses, without an img that can stay black inside a clipped view.
+Widget buildSaintListThumbnail({required String url}) {
+  return _SaintListThumbHtml(url: url);
+}
+
 class _SaintPosterHtml extends StatefulWidget {
   const _SaintPosterHtml({required this.url, required this.fit});
 
@@ -53,6 +59,41 @@ class _SaintPosterHtmlState extends State<_SaintPosterHtml> {
   void didUpdateWidget(_SaintPosterHtml oldWidget) {
     super.didUpdateWidget(oldWidget);
     // View factory captures initial url; rebuild with new key from parent if url changes.
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return HtmlElementView(viewType: _viewType);
+  }
+}
+
+class _SaintListThumbHtml extends StatefulWidget {
+  const _SaintListThumbHtml({required this.url});
+
+  final String url;
+
+  @override
+  State<_SaintListThumbHtml> createState() => _SaintListThumbHtmlState();
+}
+
+class _SaintListThumbHtmlState extends State<_SaintListThumbHtml> {
+  late final String _viewType = 'wwjd-saint-thumb-${_saintPosterViewId++}';
+
+  @override
+  void initState() {
+    super.initState();
+    final posterUrl = widget.url.replaceAll('"', '%22').replaceAll('\\', '%5C');
+    ui_web.platformViewRegistry.registerViewFactory(_viewType, (int _) {
+      return html.DivElement()
+        ..style.width = '48px'
+        ..style.height = '48px'
+        ..style.borderRadius = '6px'
+        ..style.backgroundColor = '#efe8dc'
+        ..style.backgroundImage = 'url("$posterUrl")'
+        ..style.backgroundSize = 'cover'
+        ..style.backgroundPosition = 'center center'
+        ..style.backgroundRepeat = 'no-repeat';
+    });
   }
 
   @override

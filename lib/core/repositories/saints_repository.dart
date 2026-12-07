@@ -87,6 +87,9 @@ class SaintsRepository {
   }
 
   /// Resolves `/saints/:slug` — document id first, then Firestore `slug` field.
+  ///
+  /// A missing document is not found. Rules used to deny that get, which the
+  /// client surfaced as permission-denied.
   Stream<SaintEntry?> watchBySlug(String routeParam) {
     final param = routeParam.trim();
     if (param.isEmpty) return Stream.value(null);
@@ -96,18 +99,38 @@ class SaintsRepository {
         return _publishedOrNull(snap.id, snap.data()!);
       }
       return _findPublishedBySlugField(param);
-    });
+    }).transform(
+      StreamTransformer.fromHandlers(
+        handleError: (Object error, StackTrace stack, EventSink<SaintEntry?> sink) {
+          if (_isMissingSaintRead(error)) {
+            sink.add(null);
+            return;
+          }
+          sink.addError(error, stack);
+        },
+      ),
+    );
   }
 
   Future<SaintEntry?> getBySlug(String routeParam) async {
     final param = routeParam.trim();
     if (param.isEmpty) return null;
 
-    final snap = await _col.doc(param).get();
-    if (snap.exists && snap.data() != null) {
-      return _publishedOrNull(snap.id, snap.data()!);
+    try {
+      final snap = await _col.doc(param).get();
+      if (snap.exists && snap.data() != null) {
+        return _publishedOrNull(snap.id, snap.data()!);
+      }
+      return _findPublishedBySlugField(param);
+    } on FirebaseException catch (error) {
+      if (_isMissingSaintRead(error)) return null;
+      rethrow;
     }
-    return _findPublishedBySlugField(param);
+  }
+
+  /// Permission-denied on a saint id that is not a published document.
+  static bool _isMissingSaintRead(Object error) {
+    return error is FirebaseException && error.code == 'permission-denied';
   }
 
   SaintEntry? _publishedOrNull(String docId, Map<String, dynamic> data) {
@@ -117,10 +140,15 @@ class SaintsRepository {
   }
 
   Future<SaintEntry?> _findPublishedBySlugField(String slug) async {
-    final q = await _col.where('slug', isEqualTo: slug).limit(1).get();
-    if (q.docs.isEmpty) return null;
-    final doc = q.docs.first;
-    return _publishedOrNull(doc.id, doc.data());
+    try {
+      final q = await _col.where('slug', isEqualTo: slug).limit(1).get();
+      if (q.docs.isEmpty) return null;
+      final doc = q.docs.first;
+      return _publishedOrNull(doc.id, doc.data());
+    } on FirebaseException catch (error) {
+      if (_isMissingSaintRead(error)) return null;
+      rethrow;
+    }
   }
 
   /// Debug: all published saints with routing fields (localhost diagnostics).

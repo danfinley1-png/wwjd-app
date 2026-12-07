@@ -6,3 +6,7 @@ Widget buildSaintPosterImage({
 }) {
   return Image.network(url, fit: fit);
 }
+
+Widget buildSaintListThumbnail({required String url}) {
+  return Image.network(url, fit: BoxFit.cover);
+}

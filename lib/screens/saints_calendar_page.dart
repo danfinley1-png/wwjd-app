@@ -241,17 +241,10 @@ class _SaintListLeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final poster = saint.posterPortraitUrl?.trim();
     if (poster != null && poster.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: SaintPosterImage(
-            url: poster,
-            fit: BoxFit.cover,
-            saintLabel: saint.name,
-          ),
-        ),
+      return SizedBox(
+        width: 48,
+        height: 48,
+        child: SaintListThumbnail(url: poster),
       );
     }
     return const Icon(Icons.auto_awesome_outlined);

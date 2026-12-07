@@ -56,3 +56,29 @@ class SaintPosterImage extends StatelessWidget {
     );
   }
 }
+
+/// Calendar-list frame of the same [posterPortraitUrl] the saint page shows.
+class SaintListThumbnail extends StatelessWidget {
+  const SaintListThumbnail({super.key, required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = url.trim();
+    if (!SaintUrlDebug.isUsableUrl(trimmed)) {
+      return const Icon(Icons.auto_awesome_outlined);
+    }
+    if (kIsWeb) {
+      return KeyedSubtree(
+        key: ValueKey(trimmed),
+        child: buildSaintListThumbnail(url: trimmed),
+      );
+    }
+    return Image.network(
+      trimmed,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome_outlined),
+    );
+  }
+}

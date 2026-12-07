@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,13 +45,13 @@ class SaintDetailPage extends ConsumerWidget {
           Expanded(
             child: saintAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) =>
-                  Center(child: Text('Could not open this saint.\n$e')),
+              error: (e, _) => _SaintMissing(
+                notFound: e is FirebaseException &&
+                    e.code == 'permission-denied',
+              ),
               data: (SaintEntry? saint) {
                 if (saint == null || !saint.isPublished) {
-                  return const Center(
-                    child: Text('This saint video is not available.'),
-                  );
+                  return const _SaintMissing(notFound: true);
                 }
                 if (saint.isFeastFilm) {
                   return _FeastDetailBody(
@@ -66,6 +67,38 @@ class SaintDetailPage extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SaintMissing extends StatelessWidget {
+  const _SaintMissing({required this.notFound});
+
+  final bool notFound;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              notFound
+                  ? 'Saint not found'
+                  : 'This saint could not be opened.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => context.go(SaintEntry.listPath),
+              child: const Text('Saints calendar'),
+            ),
+          ],
+        ),
       ),
     );
   }
