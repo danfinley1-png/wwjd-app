@@ -100,6 +100,80 @@ class SaintCalendar {
     return null;
   }
 
+  /// Latest published feast on or before today.
+  ///
+  /// In January, before the earliest feast date, this is the latest-dated
+  /// saint from the previous calendar year.
+  static SaintEntry? mostRecentFeast(
+    List<SaintEntry> published, [
+    DateTime? reference,
+  ]) {
+    final today = todayInNewYork(reference);
+    final todayKey = today.month * 100 + today.day;
+    SaintEntry? onOrBefore;
+    var onOrBeforeKey = -1;
+    SaintEntry? latest;
+    var latestKey = -1;
+    for (final saint in publishedFeastFilms(published)) {
+      if (!hasFeastDate(saint)) continue;
+      final key = saint.feastMonth! * 100 + saint.feastDayOfMonth!;
+      if (key > latestKey || (key == latestKey && saint.name.compareTo(latest?.name ?? '') < 0)) {
+        latestKey = key;
+        latest = saint;
+      }
+      if (key > todayKey) continue;
+      if (key > onOrBeforeKey ||
+          (key == onOrBeforeKey && saint.name.compareTo(onOrBefore?.name ?? '') < 0)) {
+        onOrBeforeKey = key;
+        onOrBefore = saint;
+      }
+    }
+    return onOrBefore ?? latest;
+  }
+
+  /// Calendar-day distance to the next occurrence, midnight to midnight in New York.
+  static int calendarDaysUntilFeast(SaintEntry saint, [DateTime? reference]) {
+    if (!hasFeastDate(saint)) return 9999;
+    final today = todayInNewYork(reference);
+    final todayMidnight = tz.TZDateTime(_newYork, today.year, today.month, today.day);
+    var target = tz.TZDateTime(
+      _newYork,
+      today.year,
+      saint.feastMonth!,
+      saint.feastDayOfMonth!,
+    );
+    if (target.isBefore(todayMidnight)) {
+      target = tz.TZDateTime(
+        _newYork,
+        today.year + 1,
+        saint.feastMonth!,
+        saint.feastDayOfMonth!,
+      );
+    }
+    return target.difference(todayMidnight).inDays;
+  }
+
+  /// Next feast only when it falls within [withinDays]. Far next-year dates are omitted.
+  static SaintEntry? nextFeastWithinDays(
+    List<SaintEntry> published, {
+    int withinDays = 30,
+    DateTime? reference,
+  }) {
+    SaintEntry? best;
+    var bestDays = withinDays + 1;
+    for (final saint in publishedFeastFilms(published)) {
+      if (isFeastToday(saint, reference)) continue;
+      final days = calendarDaysUntilFeast(saint, reference);
+      if (days < 1 || days > withinDays) continue;
+      if (days < bestDays ||
+          (days == bestDays && saint.name.compareTo(best?.name ?? '') < 0)) {
+        bestDays = days;
+        best = saint;
+      }
+    }
+    return best;
+  }
+
   static SaintEntry? nextUpcomingSaint(
     List<SaintEntry> published, [
     DateTime? reference,

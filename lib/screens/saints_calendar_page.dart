@@ -107,7 +107,8 @@ class _CalendarBodyState extends State<_CalendarBody> {
     final feastFilms = SaintCalendar.publishedFeastFilms(saints);
     final legacy = saints.where((s) => !s.isFeastFilm).toList();
     final todaySaint = SaintCalendar.saintForToday(saints);
-    final upcoming = SaintCalendar.nextUpcomingSaint(saints);
+    final featured = todaySaint ?? SaintCalendar.mostRecentFeast(saints);
+    final nextSoon = SaintCalendar.nextFeastWithinDays(saints);
 
     if (feastFilms.isEmpty && legacy.isEmpty) {
       return const Center(
@@ -139,41 +140,35 @@ class _CalendarBodyState extends State<_CalendarBody> {
           style: TextStyle(color: Colors.grey.shade700, height: 1.45),
         ),
         const SizedBox(height: 20),
-        if (todaySaint != null) ...[
+        if (featured != null) ...[
           Text(
-            'Today’s feast',
+            todaySaint != null ? 'Today’s feast' : 'Most recent feast',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
           ),
           const SizedBox(height: 8),
           _FeastHeroCard(
-            saint: todaySaint,
-            onOpen: () => _openSaint(context, todaySaint),
+            saint: featured,
+            onOpen: () => _openSaint(context, featured),
           ),
-        ] else if (upcoming != null) ...[
-          Text(
-            'Next feast',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+          if (nextSoon != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => _openSaint(context, nextSoon),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Material(
-              type: MaterialType.transparency,
-              child: ListTile(
-              title: Text(upcoming.name),
-              subtitle: Text(
-                'Feast in ${SaintCalendar.daysUntilFeast(upcoming)} day'
-                '${SaintCalendar.daysUntilFeast(upcoming) == 1 ? '' : 's'} · '
-                '${SaintCalendar.feastLabel(upcoming)}',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openSaint(context, upcoming),
+                child: Text(
+                  'Next feast: ${nextSoon.name} · ${SaintCalendar.feastLabel(nextSoon)}',
+                ),
               ),
             ),
-          ),
+          ],
         ],
         if (feastFilms.isNotEmpty) ...[
           const SizedBox(height: 24),
