@@ -1,6 +1,6 @@
 /**
 
- * Feast-day saint films (Claver, Pio, Holy Archangels, St. Faustina, St. Andrew the Apostle, St. Ambrose).
+ * Feast-day saint films (Claver, Pio, Holy Archangels, St. Faustina, St. Andrew the Apostle, St. Ambrose, Saint John of the Cross).
 
  *
 
@@ -48,11 +48,15 @@ const {
 
   readAmbroseMediaUrls,
 
+  readJohnOfTheCrossMediaUrls,
+
 } = require("./feast_saint_media_urls");
 
 const { andrewTheApostleDoc } = require("./andrew_the_apostle_doc");
 
 const { ambroseDoc } = require("./ambrose_doc");
+
+const { johnOfTheCrossDoc } = require("./john_of_the_cross_doc");
 
 
 
@@ -485,6 +489,34 @@ async function main() {
   console.log("videoPortraitUrl:", ambrose.videoPortraitUrl);
 
   console.log("posterPortraitUrl:", ambrose.posterPortraitUrl);
+
+  wrote = true;
+
+
+
+  const johnMedia = readJohnOfTheCrossMediaUrls();
+
+  if (!johnMedia.ok) {
+
+    console.error("Refusing saints/john-of-the-cross: " + johnMedia.error);
+
+    process.exit(1);
+
+  }
+
+
+
+  const john = johnOfTheCrossDoc(johnMedia);
+
+  await db.collection("saints").doc("john-of-the-cross").set(john, { merge: true });
+
+  console.log("Seeded saints/john-of-the-cross");
+
+  console.log("videoLandscapeUrl:", john.videoLandscapeUrl);
+
+  console.log("videoPortraitUrl:", john.videoPortraitUrl);
+
+  console.log("posterPortraitUrl:", john.posterPortraitUrl);
 
   wrote = true;
 

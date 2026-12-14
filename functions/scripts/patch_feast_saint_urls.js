@@ -3,10 +3,12 @@
  * Holy Archangels: ARCHANGELS_VIDEO_LANDSCAPE_URL, ARCHANGELS_VIDEO_PORTRAIT_URL,
  * ARCHANGELS_POSTER_PORTRAIT_URL — or run seed_holy_archangels.js
  *
- * St. Andrew the Apostle and St. Ambrose use the download URLs in
- * feast_saint_media_urls.js. Pass a document id to patch only that saint:
+ * St. Andrew the Apostle, St. Ambrose, and Saint John of the Cross use the
+ * download URLs in feast_saint_media_urls.js. Pass a document id to patch
+ * only that saint:
  *   node functions/scripts/patch_feast_saint_urls.js andrew-the-apostle
  *   node functions/scripts/patch_feast_saint_urls.js ambrose
+ *   node functions/scripts/patch_feast_saint_urls.js john-of-the-cross
  */
 const admin = require("firebase-admin");
 const fs = require("fs");
@@ -16,11 +18,14 @@ const {
   readHolyArchangelsMediaUrls,
   readAndrewTheApostleMediaUrls,
   readAmbroseMediaUrls,
+  readJohnOfTheCrossMediaUrls,
   ANDREW_THE_APOSTLE_ID,
   AMBROSE_ID,
+  JOHN_OF_THE_CROSS_ID,
 } = require("./feast_saint_media_urls");
 const { andrewTheApostleDoc } = require("./andrew_the_apostle_doc");
 const { ambroseDoc } = require("./ambrose_doc");
+const { johnOfTheCrossDoc } = require("./john_of_the_cross_doc");
 
 const DEFAULT_PROJECT_ID = "wwjd-di-e36ce";
 
@@ -108,11 +113,20 @@ async function patchAmbrose() {
   await patchFeastSaint(AMBROSE_ID, readAmbroseMediaUrls, ambroseDoc);
 }
 
+async function patchJohnOfTheCross() {
+  await patchFeastSaint(
+    JOHN_OF_THE_CROSS_ID,
+    readJohnOfTheCrossMediaUrls,
+    johnOfTheCrossDoc
+  );
+}
+
 async function main() {
   const only = requestedDocIds();
   const known = [
     ANDREW_THE_APOSTLE_ID,
     AMBROSE_ID,
+    JOHN_OF_THE_CROSS_ID,
     "peter-claver",
     "pio-pietrelcina",
     "holy-archangels",
@@ -133,6 +147,11 @@ async function main() {
 
   if (wanted(AMBROSE_ID, only)) {
     await patchAmbrose();
+    any = true;
+  }
+
+  if (wanted(JOHN_OF_THE_CROSS_ID, only)) {
+    await patchJohnOfTheCross();
     any = true;
   }
 

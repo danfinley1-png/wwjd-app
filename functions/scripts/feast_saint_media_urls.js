@@ -372,6 +372,78 @@ function readAmbroseMediaUrls() {
   return { ok: true, ...resolved };
 }
 
+const JOHN_OF_THE_CROSS_ID = "john-of-the-cross";
+
+/** Storage object paths for saints/john-of-the-cross (bucket: SAINT_MEDIA_BUCKET). */
+const JOHN_OF_THE_CROSS_PATHS = {
+  videoLandscapeUrl: "Saints/2026-12-14-john-of-the-cross/landscape.mp4",
+  videoPortraitUrl: "Saints/2026-12-14-john-of-the-cross/portrait.mp4",
+  posterPortraitUrl: "Saints/2026-12-14-john-of-the-cross/poster.png",
+};
+
+/**
+ * Download URLs for saints/john-of-the-cross.
+ * This module is the only place these URLs are written. Env may override
+ * with another https download URL; gs:// and PASTE are refused.
+ */
+const JOHN_OF_THE_CROSS_MEDIA = {
+  videoLandscapeUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-12-14-john-of-the-cross%2Flandscape.mp4?alt=media&token=eefcaa8f-4f42-4034-89e9-979d88460857",
+  videoPortraitUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-12-14-john-of-the-cross%2Fportrait.mp4?alt=media&token=e4a046be-bd1c-4e8d-9374-e348ff8bf17f",
+  posterPortraitUrl:
+    "https://firebasestorage.googleapis.com/v0/b/wwjd-di-e36ce.firebasestorage.app/o/Saints%2F2026-12-14-john-of-the-cross%2Fposter.png?alt=media&token=a581e3de-3c26-4f87-bc0a-e44a9086b186",
+};
+
+/**
+ * Saint John of the Cross (saints/john-of-the-cross).
+ * Defaults are the Console download URLs above. An env value, when set,
+ * must already be https in SAINT_MEDIA_BUCKET.
+ */
+function readJohnOfTheCrossMediaUrls() {
+  const specs = [
+    [
+      process.env.JOHN_OF_THE_CROSS_VIDEO_LANDSCAPE_URL ||
+        JOHN_OF_THE_CROSS_MEDIA.videoLandscapeUrl,
+      "JOHN_OF_THE_CROSS_VIDEO_LANDSCAPE_URL",
+      "videoLandscapeUrl",
+    ],
+    [
+      process.env.JOHN_OF_THE_CROSS_VIDEO_PORTRAIT_URL ||
+        JOHN_OF_THE_CROSS_MEDIA.videoPortraitUrl,
+      "JOHN_OF_THE_CROSS_VIDEO_PORTRAIT_URL",
+      "videoPortraitUrl",
+    ],
+    [
+      process.env.JOHN_OF_THE_CROSS_POSTER_PORTRAIT_URL ||
+        JOHN_OF_THE_CROSS_MEDIA.posterPortraitUrl,
+      "JOHN_OF_THE_CROSS_POSTER_PORTRAIT_URL",
+      "posterPortraitUrl",
+    ],
+  ];
+
+  const resolved = {};
+  for (const [raw, envName, field] of specs) {
+    const checked = finalMediaUrlOrRefuse(raw, envName);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    if (bucketFromDownloadUrl(checked.value) !== SAINT_MEDIA_BUCKET) {
+      return {
+        ok: false,
+        error: `${envName} must use bucket ${SAINT_MEDIA_BUCKET}`,
+      };
+    }
+    const objectPath = storagePathFromDownloadUrl(checked.value);
+    if (objectPath !== JOHN_OF_THE_CROSS_PATHS[field]) {
+      return {
+        ok: false,
+        error: `${envName} must point at ${JOHN_OF_THE_CROSS_PATHS[field]}`,
+      };
+    }
+    resolved[field] = checked.value;
+  }
+  return { ok: true, ...resolved };
+}
+
 module.exports = {
   isValidFirestoreMediaUrl,
   finalMediaUrlOrRefuse,
@@ -379,6 +451,7 @@ module.exports = {
   readHolyArchangelsMediaUrls,
   readAndrewTheApostleMediaUrls,
   readAmbroseMediaUrls,
+  readJohnOfTheCrossMediaUrls,
   resolveMediaInput,
   storagePathFromDownloadUrl,
   buildDownloadUrl,
@@ -387,5 +460,6 @@ module.exports = {
   DEFAULT_BUCKET,
   ANDREW_THE_APOSTLE_ID,
   AMBROSE_ID,
+  JOHN_OF_THE_CROSS_ID,
   SAINT_MEDIA_BUCKET,
 };
