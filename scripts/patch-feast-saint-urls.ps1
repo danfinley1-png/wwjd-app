@@ -1,8 +1,9 @@
 # Merge CLAVER_* / PIO_* / ARCHANGELS_* download URLs into Firestore (partial update OK).
-# St. Andrew the Apostle and St. Ambrose use the URLs in functions/scripts/feast_saint_media_urls.js.
+# St. Andrew the Apostle, St. Ambrose, and Saint John of the Cross use the URLs in functions/scripts/feast_saint_media_urls.js.
 # Patch only that document:
 #   .\scripts\patch-feast-saint-urls.ps1 andrew-the-apostle
 #   .\scripts\patch-feast-saint-urls.ps1 ambrose
+#   .\scripts\patch-feast-saint-urls.ps1 john-of-the-cross
 $ErrorActionPreference = "Stop"
 
 if (-not $env:GOOGLE_APPLICATION_CREDENTIALS) {
